@@ -1,0 +1,1067 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>简历匹配台</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Noto+Sans+SC:wght@400;500;700&display=swap">
+<style>
+/* Layout: a recruiting desk. Header with tabs, then a working surface per tab: input rail on the left, live list on the right. */
+:root{
+  --bg:#f4f5f8; --surface:#ffffff; --ink:#1a2130; --mute:#5b6678; --line:#dde1e9; --line-soft:#eceff4;
+  --accent:#2c4bc4; --accent-ink:#ffffff; --accent-soft:#e7ebfb;
+  --good:#1d7a4b; --good-soft:#e0f2e8; --warn:#9a5b00; --warn-soft:#fbefd7; --bad:#b0281f; --bad-soft:#fbe3e0;
+  --f-body:'Inter','Noto Sans SC',system-ui,-apple-system,'PingFang SC','Microsoft YaHei',sans-serif;
+  --f-num:'Inter','Noto Sans SC',system-ui,sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#11151c; --surface:#192029; --ink:#e7ebf3; --mute:#98a3b6; --line:#2a3342; --line-soft:#222a37;
+  --accent:#8ea5ff; --accent-ink:#0f1630; --accent-soft:#222b4b;
+  --good:#6fc99a; --good-soft:#18322a; --warn:#e6b25c; --warn-soft:#3a2f17; --bad:#f08a82; --bad-soft:#3d1f1d; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#11151c; --surface:#192029; --ink:#e7ebf3; --mute:#98a3b6; --line:#2a3342; --line-soft:#222a37;
+  --accent:#8ea5ff; --accent-ink:#0f1630; --accent-soft:#222b4b;
+  --good:#6fc99a; --good-soft:#18322a; --warn:#e6b25c; --warn-soft:#3a2f17; --bad:#f08a82; --bad-soft:#3d1f1d; color-scheme:dark}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{background:var(--bg);color:var(--ink);font:14px/1.55 var(--f-body);padding-block:0 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1180px;margin:0 auto}
+header{padding-top:22px}
+h1{font-size:22px;line-height:1.2;margin:0;font-weight:700;letter-spacing:.01em}
+.sub{color:var(--mute);margin:4px 0 0;font-size:13px}
+.top{display:flex;gap:16px;align-items:flex-end;justify-content:space-between;flex-wrap:wrap}
+.pills{display:flex;gap:8px;flex-wrap:wrap}
+.pill{font-size:12px;border:1px solid var(--line);border-radius:999px;padding:2px 10px;color:var(--mute);background:var(--surface)}
+.pill.ok{color:var(--good);border-color:transparent;background:var(--good-soft)}
+.pill.no{color:var(--bad);border-color:transparent;background:var(--bad-soft)}
+nav{display:flex;gap:4px;margin:18px 0 16px;border-bottom:1px solid var(--line);overflow-x:auto}
+nav button{background:none;border:0;border-bottom:2px solid transparent;padding:9px 14px;font:inherit;font-weight:500;color:var(--mute);cursor:pointer;white-space:nowrap}
+nav button[aria-selected="true"]{color:var(--accent);border-bottom-color:var(--accent)}
+nav button:focus-visible,.btn:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.cols{display:grid;grid-template-columns:minmax(0,370px) minmax(0,1fr);gap:20px;align-items:start}
+@media (max-width:860px){.cols{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:16px;min-width:0}
+.panel h2{font-size:15px;margin:0 0 12px;font-weight:600}
+.panel h3{font-size:13px;margin:16px 0 8px;font-weight:600;color:var(--mute)}
+.stack{display:flex;flex-direction:column;gap:14px;min-width:0}
+label.f{display:block;font-size:12px;color:var(--mute);margin:10px 0 4px}
+input[type=text],input[type=number],input[type=search],select,textarea{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:7px 10px;min-width:0}
+textarea{resize:vertical;min-height:150px;line-height:1.5}
+.btn{font:inherit;font-weight:500;border-radius:7px;border:1px solid var(--accent);background:var(--accent);color:var(--accent-ink);padding:7px 14px;cursor:pointer}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.btn.ghost{background:transparent;color:var(--accent)}
+.btn.quiet{background:transparent;color:var(--mute);border-color:var(--line)}
+.btn.danger{background:transparent;color:var(--bad);border-color:var(--bad)}
+.btn.sm{padding:3px 10px;font-size:12px}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;align-items:center}
+.msg{font-size:12.5px;color:var(--mute);margin-top:8px;min-height:18px}
+.msg.err{color:var(--bad)}
+.empty{border:1px dashed var(--line);border-radius:8px;padding:22px 16px;color:var(--mute);text-align:center}
+.list{display:flex;flex-direction:column;gap:10px}
+.card{border:1px solid var(--line);border-radius:9px;background:var(--surface);padding:12px 14px;min-width:0}
+.card-h{display:flex;gap:12px;align-items:flex-start;justify-content:space-between;flex-wrap:wrap}
+.name{font-weight:600;font-size:15px}
+.meta{font-size:12px;color:var(--mute)}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.chip{font-size:12px;border-radius:5px;padding:1px 8px;background:var(--accent-soft);color:var(--accent)}
+.chip.dim{background:var(--line-soft);color:var(--mute)}
+.chip.good{background:var(--good-soft);color:var(--good)}
+.chip.warn{background:var(--warn-soft);color:var(--warn)}
+.chip.bad{background:var(--bad-soft);color:var(--bad)}
+.detail{margin-top:12px;border-top:1px solid var(--line-soft);padding-top:10px}
+.tag{padding:6px 0;border-bottom:1px solid var(--line-soft);min-width:0}
+.tag:last-child{border-bottom:0}
+.tag .q{font-size:12px;color:var(--mute);margin-top:2px;overflow-wrap:anywhere}
+.tag.bad .nm{text-decoration:line-through;color:var(--mute)}
+.led .row{display:flex;gap:8px;align-items:center;margin-bottom:6px;flex-wrap:wrap}
+.led .row>input[type=text]{flex:1 1 160px}
+.led .row>select{flex:0 0 auto;width:auto}
+.led .row label{font-size:12px;color:var(--mute);display:flex;gap:4px;align-items:center;white-space:nowrap}
+.led .x{border:0;background:none;color:var(--mute);font-size:18px;cursor:pointer;line-height:1}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
+@media (max-width:520px){.grid2{grid-template-columns:1fr}}
+.jdlist{display:flex;flex-direction:column;gap:6px;margin-bottom:12px}
+.jdbtn{text-align:left;font:inherit;background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:8px 10px;cursor:pointer;color:var(--ink)}
+.jdbtn[aria-current="true"]{border-color:var(--accent);background:var(--accent-soft)}
+.jdbtn small{display:block;color:var(--mute)}
+.stamp{width:38px;height:38px;border-radius:8px;display:grid;place-items:center;font:700 18px var(--f-num);flex:none}
+.stamp.A{background:var(--good);color:var(--surface)} .stamp.B{background:var(--accent);color:var(--accent-ink)}
+.stamp.C{background:var(--warn);color:var(--surface)} .stamp.D{background:var(--mute);color:var(--surface)}
+.res-h{display:flex;gap:12px;align-items:center;cursor:pointer;min-width:0}
+.res-h .grow{flex:1;min-width:0}
+.score{font:600 20px var(--f-num);font-variant-numeric:tabular-nums;text-align:right}
+.score small{font-size:12px;color:var(--mute);font-weight:400}
+.dimrow{display:grid;grid-template-columns:minmax(0,1fr) 54px;gap:8px;align-items:center;margin:4px 0}
+.bar{height:6px;border-radius:3px;background:var(--line-soft);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--accent)}
+.dimhead{font-size:13px;font-weight:600;display:flex;justify-content:space-between;margin-top:14px}
+.sub-item{padding:8px 0;border-bottom:1px solid var(--line-soft)}
+.sub-item.na{opacity:.55}
+.sub-item .l{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.sub-item p{margin:4px 0 0;font-size:13px;overflow-wrap:anywhere}
+.sub-item .ev{font-size:12px;color:var(--mute);margin-top:3px;overflow-wrap:anywhere}
+.num{font-variant-numeric:tabular-nums}
+.kv{display:grid;grid-template-columns:76px minmax(0,1fr);gap:4px 10px;font-size:13px;margin:10px 0}
+.kv dt{color:var(--mute)} .kv dd{margin:0;overflow-wrap:anywhere}
+.cand{display:flex;gap:10px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line-soft)}
+.cand:last-child{border-bottom:0}
+.cand .grow{flex:1;min-width:0}
+.prog{height:6px;border-radius:3px;background:var(--line-soft);overflow:hidden;margin-top:10px}
+.prog i{display:block;height:100%;background:var(--accent);transition:width .3s}
+.filters{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+.filters .chip{cursor:pointer;border:0;font:inherit;font-size:12px}
+.filters .chip[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
+.note{font-size:12px;color:var(--mute);margin-top:8px}
+@media (prefers-reduced-motion:reduce){.prog i{transition:none}}
+dialog{border:1px solid var(--line);border-radius:12px;padding:0;max-width:560px;width:calc(100% - 32px);background:var(--surface);color:var(--ink)}
+dialog::backdrop{background:rgba(20,26,40,.45)}
+.dlg{padding:20px;display:grid;gap:10px;max-height:86vh;overflow:auto}
+.dlg h2{margin:0}.dlg h3{margin:12px 0 0;font-size:14px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="top">
+      <div>
+        <h1>简历匹配台</h1>
+        <p class="sub">简历入库拆成带原文证据的标签，按 100 分制评分体系逐项打分，团队共用一套简历库和岗位规则。</p>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><div class="pills" id="pills"></div><button class="btn ghost sm" id="open-settings" type="button">设置</button></div>
+    </div>
+    <nav role="tablist" id="tabs"></nav>
+  </header>
+  <main id="main"></main>
+</div>
+
+<script>
+/* ===== 接入层：存储（本地 / Supabase）、AI（OpenAI 兼容 / Claude）、设置页 ===== */
+(function(){
+'use strict';
+/* 管理员可在这里预填共享库地址和公开密钥（anon key），同事打开网站后只需登录。留空则由每人在「设置」里填写。 */
+const TEAM_CONFIG={supabaseUrl:'https://skablpsnwnnhnhmjwbxo.supabase.co',supabaseKey:'sb_publishable_7c3SgO_QRMWWtrEu7SJ9EQ_fma64sHz'};
+/* 共享库自动刷新间隔（毫秒）。与别的系统共用同一个 Supabase 项目时，建议保持 30000 或更大，减少数据库压力。 */
+const POLL_MS=30000;
+
+const LS={
+  get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},
+  set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}}
+};
+const PRESETS=[
+  {id:'deepseek',name:'DeepSeek',kind:'openai',base:'https://api.deepseek.com',model:'deepseek-chat'},
+  {id:'qwen',name:'通义千问',kind:'openai',base:'https://dashscope.aliyuncs.com/compatible-mode/v1',model:'qwen-plus'},
+  {id:'kimi',name:'Kimi',kind:'openai',base:'https://api.moonshot.cn/v1',model:'moonshot-v1-32k'},
+  {id:'glm',name:'智谱 GLM',kind:'openai',base:'https://open.bigmodel.cn/api/paas/v4',model:'glm-4-plus'},
+  {id:'openai',name:'OpenAI',kind:'openai',base:'https://api.openai.com/v1',model:'gpt-4o'},
+  {id:'claude',name:'Claude',kind:'anthropic',base:'https://api.anthropic.com',model:'claude-sonnet-5-5'},
+  {id:'custom',name:'自定义（OpenAI 兼容接口）',kind:'openai',base:'',model:''}
+];
+const presetOf=id=>PRESETS.find(p=>p.id===id)||PRESETS[0];
+const aiCfg=()=>LS.get('rm_ai',null);
+const aiReady=c=>!!(c&&c.key&&c.model&&c.base);
+const sbCfg=()=>{const c=LS.get('rm_sb',null)||{};return {url:(c.url||TEAM_CONFIG.supabaseUrl||'').trim(),key:(c.key||TEAM_CONFIG.supabaseKey||'').trim()}};
+const sbOn=()=>{const c=sbCfg();return !!(c.url&&c.key)};
+const meName=()=>{const n=(LS.get('rm_me','')||'').trim();if(n)return n;const s=LS.get('rm_sb_session',null);return s&&s.email?s.email.split('@')[0]:'匿名用户'};
+
+/* ---------- AI ---------- */
+function parseJSON(text){
+  let t=String(text||'').replace(/<think>[\s\S]*?<\/think>/g,'').trim();
+  t=t.replace(/^```(?:json)?\s*/i,'').replace(/```\s*$/,'').trim();
+  try{return JSON.parse(t)}catch(e){}
+  const a=t.indexOf('{'),b=t.lastIndexOf('}');
+  if(a>=0&&b>a){try{return JSON.parse(t.slice(a,b+1))}catch(e){}}
+  throw {code:'invalid_json',message:'AI 返回的内容不是合法 JSON'};
+}
+async function callAI(cfg,prompt,signal){
+  const base=cfg.base.replace(/\/+$/,'');let res;
+  try{
+    if(cfg.kind==='anthropic'){
+      res=await fetch(base+'/v1/messages',{method:'POST',signal,headers:{'content-type':'application/json','x-api-key':cfg.key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
+        body:JSON.stringify({model:cfg.model,max_tokens:8000,messages:[{role:'user',content:prompt}]})});
+    }else{
+      res=await fetch(base+'/chat/completions',{method:'POST',signal,headers:{'content-type':'application/json',Authorization:'Bearer '+cfg.key},
+        body:JSON.stringify({model:cfg.model,temperature:0.2,max_tokens:8000,messages:[{role:'user',content:prompt}]})});
+    }
+  }catch(e){
+    if(e&&e.name==='AbortError')throw {code:'cancelled',message:'已停止'};
+    throw {code:'network',message:'连不上 AI 接口：网络不通，或该接口不允许网页直接调用（跨域限制）。可换一家，或联系管理员配置中转。'};
+  }
+  if(!res.ok){
+    let t='';try{t=await res.text()}catch(e){}
+    const code=res.status===401||res.status===403?'auth':res.status===429?'rate_limited':'http';
+    throw {code,message:(code==='auth'?'密钥无效或没有权限':code==='rate_limited'?'调用太频繁或额度用完':'AI 接口报错')+'（HTTP '+res.status+'）'+(t?' '+t.replace(/\s+/g,' ').slice(0,120):'')};
+  }
+  const j=await res.json().catch(()=>null);
+  const text=cfg.kind==='anthropic'?((j&&j.content)||[]).filter(b=>b.type==='text').map(b=>b.text).join(''):(((j||{}).choices||[])[0]||{}).message&&j.choices[0].message.content;
+  if(!text)throw {code:'invalid_json',message:'AI 没有返回内容'};
+  return String(text);
+}
+function makeSample(cfg){
+  const toStr=i=>typeof i==='string'?i:(Array.isArray(i)?i.map(m=>m.content).join('\n\n'):String(i));
+  const f=async(input,opts)=>({text:await callAI(cfg,toStr(input),opts&&opts.signal),truncated:false});
+  f.json=async(input,opts)=>parseJSON(await callAI(cfg,toStr(input),opts&&opts.signal));
+  return f;
+}
+const aiLabel=()=>{const c=aiCfg();return aiReady(c)?(presetOf(c.preset).name+' · '+c.model):'未接入'};
+
+/* ---------- 本地存储（IndexedDB，容量远大于 localStorage；支持导出 / 导入备份） ---------- */
+async function localDb(){
+  const m={},subs=new Set();let idb=null,volatile=false;
+  const emit=()=>subs.forEach(f=>f());
+  const bc='BroadcastChannel' in window?new BroadcastChannel('rm_local'):null;
+  try{idb=await new Promise((res,rej)=>{const r=indexedDB.open('rm_local',1);r.onupgradeneeded=()=>r.result.createObjectStore('docs');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);r.onblocked=()=>rej(new Error('blocked'))})}catch(e){idb=null}
+  if(!idb)volatile=true;
+  try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}
+  const tx=(mode,fn)=>new Promise((res,rej)=>{const t=idb.transaction('docs',mode);fn(t.objectStore('docs'));t.oncomplete=()=>res();t.onerror=()=>rej(t.error);t.onabort=()=>rej(t.error)});
+  const loadAll=()=>new Promise(res=>{for(const k of Object.keys(m))delete m[k];if(!idb)return res();const rq=idb.transaction('docs').objectStore('docs').openCursor();rq.onsuccess=()=>{const c=rq.result;if(c){m[c.key]=c.value;c.continue()}else res()};rq.onerror=()=>res()});
+  const fail=e=>({code:'quota',message:(e&&e.name==='QuotaExceededError')?'浏览器存储空间不足，请先导出备份，再清理旧数据':'本地保存失败：'+((e&&e.message)||'未知原因')});
+  await loadAll();
+  if(idb&&!Object.keys(m).length){ /* 迁移旧版 localStorage 数据 */
+    const old=LS.get('rm_local_docs',null);
+    if(old&&Object.keys(old).length){try{await tx('readwrite',st=>{for(const [k,v] of Object.entries(old))st.put(v,k)});Object.assign(m,old);try{localStorage.removeItem('rm_local_docs')}catch(e){}}catch(e){}}
+  }
+  if(bc)bc.onmessage=async()=>{await loadAll();emit()};
+  const list=col=>Object.entries(m).filter(([p])=>p.startsWith(col+'/')).map(([p,v])=>({id:p.slice(col.length+1),data:()=>v}));
+  return {
+    volatile,
+    doc:p=>({
+      set:async d=>{if(idb){try{await tx('readwrite',st=>st.put(d,p))}catch(e){throw fail(e)}}m[p]=d;if(bc)bc.postMessage(1);emit()},
+      delete:async()=>{if(idb){try{await tx('readwrite',st=>st.delete(p))}catch(e){throw fail(e)}}delete m[p];if(bc)bc.postMessage(1);emit()}
+    }),
+    collection:col=>({onSnapshot:next=>{const f=()=>next({docs:list(col)});subs.add(f);setTimeout(f,0);return()=>subs.delete(f)}}),
+    exportAll:()=>({app:'resume-match',version:1,exportedAt:new Date().toISOString(),docs:{...m}}),
+    importAll:async obj=>{
+      const docs=obj&&obj.app==='resume-match'&&obj.docs;if(!docs||typeof docs!=='object')throw {code:'bad_file',message:'这不是「简历匹配台」导出的备份文件'};
+      const ents=Object.entries(docs).filter(([k,v])=>/^(resumes|jds|scores)\/[^/]+$/.test(k)&&v&&typeof v==='object');
+      if(idb){try{await tx('readwrite',st=>{for(const [k,v] of ents)st.put(v,k)})}catch(e){throw fail(e)}}
+      for(const [k,v] of ents)m[k]=v;if(bc)bc.postMessage(1);emit();return ents.length;
+    }
+  };
+}
+
+/* ---------- Supabase ---------- */
+function sbAuth(cfg){
+  const KEY='rm_sb_session';let ses=LS.get(KEY,null);
+  const url=cfg.url.replace(/\/+$/,'')+'/auth/v1';
+  async function grant(type,body){
+    let r;try{r=await fetch(url+'/token?grant_type='+type,{method:'POST',headers:{apikey:cfg.key,'content-type':'application/json'},body:JSON.stringify(body)})}catch(e){throw {code:'network',message:'连不上共享库，请检查地址和网络'}}
+    const j=await r.json().catch(()=>({}));
+    if(!r.ok)throw {code:'auth',message:j.error_description||j.msg||j.message||('登录失败（'+r.status+'）')};
+    ses={access:j.access_token,refresh:j.refresh_token,exp:Date.now()+(j.expires_in||3600)*1000,email:(j.user&&j.user.email)||(ses&&ses.email)||''};
+    LS.set(KEY,ses);return ses;
+  }
+  return {
+    session:()=>ses,
+    signIn:(email,password)=>grant('password',{email,password}),
+    signOut:()=>{ses=null;LS.set(KEY,null)},
+    token:async()=>{
+      if(!ses)throw {code:'auth',message:'请先在「设置」里登录共享库'};
+      if(ses.exp-Date.now()<60000){try{await grant('refresh_token',{refresh_token:ses.refresh})}catch(e){ses=null;LS.set(KEY,null);throw {code:'auth',message:'登录已过期，请在「设置」里重新登录'}}}
+      return ses.access;
+    }
+  };
+}
+function sbDb(cfg,auth){
+  const base=cfg.url.replace(/\/+$/,'')+'/rest/v1/rm_docs';
+  const cache={},subs={};
+  const emit=col=>(subs[col]||[]).forEach(s=>s.snap());
+  async function req(path,opt){
+    opt=opt||{};const tok=await auth.token();let r;
+    try{r=await fetch(base+path,{...opt,headers:{apikey:cfg.key,Authorization:'Bearer '+tok,'content-type':'application/json',...(opt.headers||{})}})}
+    catch(e){throw {code:'network',message:'连不上共享库，请检查网络'}}
+    if(!r.ok){const t=await r.text().catch(()=>'');throw {code:r.status===401?'auth':'http',message:'共享库请求失败（'+r.status+'）'+t.replace(/\s+/g,' ').slice(0,120)}}
+    return r.status===204?null:await r.json().catch(()=>null);
+  }
+  async function pages(q){const out=[];for(let off=0;;off+=1000){const rows=await req(q+'&limit=1000&offset='+off);if(!rows||!rows.length)break;out.push(...rows);if(rows.length<1000)break}return out}
+  async function poll(col){
+    const c=cache[col]||(cache[col]=new Map());
+    const idx=await pages('?col=eq.'+encodeURIComponent(col)+'&select=id,updated_at&order=id');
+    const seen=new Set(),need=[];
+    for(const r of idx){seen.add(r.id);const o=c.get(r.id);if(!o||o.updated_at!==r.updated_at)need.push(r.id)}
+    for(let i=0;i<need.length;i+=30){
+      const part=need.slice(i,i+30),list='('+part.map(x=>'"'+x.replace(/"/g,'')+'"').join(',')+')';
+      const rows=await req('?col=eq.'+encodeURIComponent(col)+'&id=in.'+encodeURIComponent(list)+'&select=id,data,updated_at');
+      (rows||[]).forEach(r=>c.set(r.id,{data:r.data,updated_at:r.updated_at}));
+    }
+    let ch=need.length>0;for(const id of [...c.keys()])if(!seen.has(id)){c.delete(id);ch=true}
+    return ch;
+  }
+  return {
+    doc:p=>{const i=p.indexOf('/'),col=p.slice(0,i),id=p.slice(i+1);return {
+      set:async d=>{
+        const rows=await req('?on_conflict=col,id',{method:'POST',headers:{Prefer:'resolution=merge-duplicates,return=representation'},body:JSON.stringify({col,id,data:d,updated_at:new Date().toISOString()})});
+        (cache[col]||(cache[col]=new Map())).set(id,{data:d,updated_at:rows&&rows[0]?rows[0].updated_at:null});emit(col);
+      },
+      delete:async()=>{await req('?col=eq.'+encodeURIComponent(col)+'&id=eq.'+encodeURIComponent(id),{method:'DELETE'});if(cache[col])cache[col].delete(id);emit(col)}
+    }},
+    collection:col=>({onSnapshot:(next,err)=>{
+      const s={first:false,snap:()=>next({docs:[...(cache[col]||new Map()).entries()].map(([id,v])=>({id,data:()=>v.data}))})};
+      (subs[col]||(subs[col]=new Set())).add(s);
+      const run=async()=>{try{const ch=await poll(col);if(ch||!s.first){s.first=true;s.snap()}}catch(e){if(err)err(e)}};
+      run();const iv=setInterval(()=>{if(!document.hidden)run()},POLL_MS);
+      return()=>{clearInterval(iv);subs[col].delete(s)};
+    }})
+  };
+}
+
+/* ---------- 对外：window.claude.use ---------- */
+let _auth=null,_sb=null,_local=null,_localVolatile=false;
+function getDb(){
+  if(sbOn()){
+    const cfg=sbCfg();if(!_auth)_auth=sbAuth(cfg);
+    if(!_auth.session())return null;
+    return _sb||(_sb=sbDb(cfg,_auth));
+  }
+  return _local||(_local=localDb().then(d=>{_localVolatile=d.volatile;return d}));
+}
+window.RM={aiLabel,aiReady:()=>aiReady(aiCfg()),sbOn,
+  dbLabel:()=>sbOn()?'共享库已连接（'+((_auth&&_auth.session()&&_auth.session().email)||'已登录')+'）':'本地模式（数据只存在本机）'+(_localVolatile?'，当前浏览器无法持久保存':''),
+  dbNeedsLogin:()=>sbOn()&&!(_auth&&_auth.session())};
+window.claude={use:async name=>{
+  if(name==='sample'){const c=aiCfg();return aiReady(c)?makeSample(c):null}
+  if(name==='db'){if(sbOn()&&!_auth)_auth=sbAuth(sbCfg());return getDb()}
+  if(name==='user')return {id:async()=>meName(),can:async()=>true,profiles:async ids=>Object.fromEntries(ids.map(i=>[i,{name:i}]))};
+  if(name==='downloads')return {save:async({filename,data})=>{const b=data instanceof Blob?data:new Blob([data],{type:'text/csv;charset=utf-8'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);return {status:'saved'}}};
+  return null;
+}};
+
+/* ---------- 设置页 ---------- */
+function openSettings(){
+  let dlg=document.getElementById('rm-settings');if(dlg)dlg.remove();
+  dlg=document.createElement('dialog');dlg.id='rm-settings';
+  const ai=aiCfg()||{},sb=LS.get('rm_sb',null)||{},sess=_auth&&_auth.session();
+  const el=(t,a,...k)=>{const e=document.createElement(t);for(const x in a||{}){if(x==='class')e.className=a[x];else if(x.startsWith('on'))e.addEventListener(x.slice(2),a[x]);else if(x==='value')e.value=a[x];else e.setAttribute(x,a[x])}k.flat().forEach(c=>e.append(c));return e};
+  const fld=(label,input)=>el('div',null,el('label',{class:'f'},label),input);
+  const preset=el('select',{id:'s-preset'},...PRESETS.map(p=>el('option',{value:p.id},p.name)));preset.value=ai.preset||'deepseek';
+  const base=el('input',{type:'text',id:'s-base',value:ai.base||presetOf(preset.value).base,placeholder:'https://…/v1'});
+  const model=el('input',{type:'text',id:'s-model',value:ai.model||presetOf(preset.value).model,placeholder:'模型名称'});
+  const key=el('input',{type:'password',id:'s-key',value:ai.key||'',placeholder:'API Key',autocomplete:'off'});
+  preset.addEventListener('change',()=>{const p=presetOf(preset.value);base.value=p.base;model.value=p.model});
+  const me=el('input',{type:'text',id:'s-me',value:LS.get('rm_me','')||'',placeholder:'用来标记录入人和评分人'});
+  const aiMsg=el('div',{class:'msg',id:'s-aimsg'});
+  const test=el('button',{class:'btn ghost sm',type:'button',id:'s-test',onclick:async()=>{
+    const cfg=readAi();if(!aiReady(cfg)){aiMsg.textContent='请先填完整接口地址、模型和密钥。';return}
+    test.disabled=true;aiMsg.textContent='测试中…';
+    try{const r=await makeSample(cfg).json('只回复这段 JSON，不要任何其他文字：{"ok":true}');aiMsg.textContent=r&&r.ok?'连接成功。':'连上了，但返回内容不符合预期，建议换个模型。'}
+    catch(e){aiMsg.textContent=(e&&e.message)||'测试失败'}
+    test.disabled=false;
+  }},'测试连接');
+  const readAi=()=>{const p=presetOf(preset.value);return {preset:preset.value,kind:p.kind,base:base.value.trim(),model:model.value.trim(),key:key.value.trim()}};
+  const bkMsg=el('div',{class:'msg',id:'s-bkmsg'});
+  const impFile=el('input',{type:'file',accept:'.json,application/json',style:'display:none',id:'s-impfile'});
+  const expBtn=el('button',{class:'btn ghost sm',type:'button',id:'s-export',onclick:async()=>{
+    try{const L=await getDb();const data=L.exportAll();const n=Object.keys(data.docs).length;
+      const d=new Date(),ds=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+      await window.claude.use('downloads').then(x=>x.save({filename:'resume-match-backup-'+ds+'.json',data:new Blob([JSON.stringify(data)],{type:'application/json'})}));
+      bkMsg.textContent='已导出 '+n+' 条数据。'}catch(e){bkMsg.textContent=(e&&e.message)||'导出失败'}
+  }},'导出备份');
+  const impBtn=el('button',{class:'btn ghost sm',type:'button',onclick:()=>impFile.click()},'导入备份');
+  impFile.addEventListener('change',async()=>{
+    const f=impFile.files&&impFile.files[0];if(!f)return;
+    try{const obj=JSON.parse(await f.text());const L=await getDb();const n=await L.importAll(obj);bkMsg.textContent='已导入 '+n+' 条数据（同名的会被覆盖，其余保留）。'}
+    catch(e){bkMsg.textContent=(e&&e.message)||'导入失败，文件可能已损坏'}
+    impFile.value='';
+  });
+  const migMsg=el('div',{class:'msg',id:'s-migmsg'});
+  const putAll=async docs=>{
+    const db=await getDb();if(!db||(window.RM.dbNeedsLogin&&window.RM.dbNeedsLogin()))throw {message:'请先登录共享库，再迁移数据'};
+    const ents=Object.entries(docs||{}).filter(([k,v])=>/^(resumes|jds|scores)\/[^/]+$/.test(k)&&v&&typeof v==='object');
+    if(!ents.length)return {done:0,fail:0,total:0};
+    let done=0,fail=0;const q=ents.slice();
+    await Promise.all([0,1,2,3].map(async()=>{while(q.length){const [k,v]=q.shift();try{await db.doc(k).set(v);done++}catch(e){fail++}migMsg.textContent='上传中 '+(done+fail)+' / '+ents.length+'…'}}));
+    return {done,fail,total:ents.length};
+  };
+  const migDone=r=>{migMsg.textContent=r.total?('已上传 '+r.done+' / '+r.total+' 条'+(r.fail?'，失败 '+r.fail+' 条，可再点一次重试':'')+'。'):'没有找到可上传的数据。'};
+  const migBtn=el('button',{class:'btn ghost sm',type:'button',id:'s-mig',onclick:async()=>{
+    migBtn.disabled=true;migMsg.textContent='读取本机数据…';
+    try{const L=await localDb();migDone(await putAll(L.exportAll().docs))}catch(e){migMsg.textContent=(e&&e.message)||'迁移失败'}
+    migBtn.disabled=false;
+  }},'上传本机数据到共享库');
+  const migFile=el('input',{type:'file',accept:'.json,application/json',style:'display:none',id:'s-migfile'});
+  const migFileBtn=el('button',{class:'btn ghost sm',type:'button',onclick:()=>migFile.click()},'从备份文件上传');
+  migFile.addEventListener('change',async()=>{
+    const f=migFile.files&&migFile.files[0];if(!f)return;
+    try{const obj=JSON.parse(await f.text());if(!(obj&&obj.app==='resume-match'&&obj.docs))throw {message:'这不是「简历匹配台」导出的备份文件'};migDone(await putAll(obj.docs))}
+    catch(e){migMsg.textContent=(e&&e.message)||'导入失败，文件可能已损坏'}
+    migFile.value='';
+  });
+  const sbUrl=el('input',{type:'text',id:'s-sburl',value:sb.url||TEAM_CONFIG.supabaseUrl||'',placeholder:'https://xxxx.supabase.co'});
+  const sbKey=el('input',{type:'text',id:'s-sbkey',value:sb.key||TEAM_CONFIG.supabaseKey||'',placeholder:'anon / publishable key'});
+  const email=el('input',{type:'text',id:'s-email',value:sess?sess.email:'',placeholder:'登录邮箱',autocomplete:'username'});
+  const pw=el('input',{type:'password',id:'s-pw',placeholder:'密码',autocomplete:'current-password'});
+  const sbMsg=el('div',{class:'msg',id:'s-sbmsg'},sess?'已登录：'+sess.email:(sbOn()?'未登录':'未配置共享库，当前为本地模式，数据只存在这台电脑的浏览器里。'));
+  const saveSb=()=>{LS.set('rm_sb',{url:sbUrl.value.trim(),key:sbKey.value.trim()})};
+  const login=el('button',{class:'btn ghost sm',type:'button',id:'s-login',onclick:async()=>{
+    saveSb();if(!sbOn()){sbMsg.textContent='请先填写共享库地址和密钥。';return}
+    _auth=sbAuth(sbCfg());_sb=null;sbMsg.textContent='登录中…';
+    try{await _auth.signIn(email.value.trim(),pw.value);sbMsg.textContent='登录成功，保存后会刷新页面。'}catch(e){sbMsg.textContent=(e&&e.message)||'登录失败'}
+  }},'登录');
+  const logout=el('button',{class:'btn quiet sm',type:'button',onclick:()=>{if(_auth)_auth.signOut();else LS.set('rm_sb_session',null);sbMsg.textContent='已退出登录。';}},'退出登录');
+  const save=el('button',{class:'btn',type:'button',id:'s-save',onclick:()=>{
+    LS.set('rm_ai',readAi());LS.set('rm_me',me.value.trim());
+    const before=JSON.stringify(sbCfg());saveSb();
+    dlg.close();
+    if(JSON.stringify(sbCfg())!==before||(sbOn()&&_auth&&_auth.session()&&!_sb)||(sbOn()&&!getDb())){location.reload();return}
+    window.dispatchEvent(new Event('rm-ai-changed'));
+  }},'保存');
+  dlg.append(el('div',{class:'dlg'},
+    el('h2',null,'设置'),
+    fld('你的名字',me),
+    el('h3',null,'我的 AI'),
+    el('p',{class:'note'},'接口地址、模型和密钥只保存在这台电脑的浏览器里，不会写入共享库，也不会分享给同事。每人用自己的密钥。简历内容会发送给你选的这家 AI 服务商，请确认符合公司的数据规定。'),
+    fld('服务商',preset),fld('接口地址',base),fld('模型',model),fld('API Key',key),
+    el('div',{class:'actions',style:'margin:0'},test),aiMsg,
+    ...(sbOn()?[el('h3',null,'把本机数据迁移到共享库'),el('p',{class:'note'},'如果你登录共享库后，发现以前录入的简历和岗位不见了，它们仍然保存在这台电脑的浏览器里，没有丢。登录后点下面的按钮，就能把它们上传到共享库。也可以选择以前导出的备份文件。'),
+      el('div',{class:'actions',style:'margin:0'},migBtn,migFileBtn,migFile),migMsg]:[]),
+    ...(sbOn()?[]:[el('h3',null,'数据备份（本地模式）'),el('p',{class:'note'},'数据存在这台电脑的浏览器里，换电脑、换浏览器或清除浏览器数据就会丢。建议定期导出备份；备份文件也可以发给同事，让他们导入，就能共用同一批简历、岗位和评分。'),
+      el('div',{class:'actions',style:'margin:0'},expBtn,impBtn,impFile),bkMsg]),
+    el('h3',null,'共享库（Supabase）'),
+    el('p',{class:'note'},'填写后，简历、岗位和评分结果团队共用。账号由管理员在 Supabase 里创建。留空则使用本地模式。'),
+    fld('地址',sbUrl),fld('公开密钥（anon / publishable key）',sbKey),
+    el('div',{style:'display:grid;grid-template-columns:1fr 1fr;gap:8px'},fld('邮箱',email),fld('密码',pw)),
+    el('div',{class:'actions',style:'margin:0'},login,logout),sbMsg,
+    el('div',{class:'actions',style:'justify-content:flex-end'},el('button',{class:'btn quiet',type:'button',onclick:()=>dlg.close()},'取消'),save)
+  ));
+  document.body.append(dlg);dlg.showModal();
+}
+window.RM.openSettings=openSettings;
+document.addEventListener('DOMContentLoaded',()=>{
+  const b=document.getElementById('open-settings');if(b)b.addEventListener('click',openSettings);
+  if(!aiReady(aiCfg())&&!LS.get('rm_seen',false)){LS.set('rm_seen',true);setTimeout(openSettings,300)}
+});
+})();
+</script>
+<script>
+(function(){
+'use strict';
+/* ---------- constants ---------- */
+const CATS={skill:'技能',tool:'工具',responsibility:'职责',achievement:'成果',industry:'行业',model:'商业模式',market:'客户与市场',level:'职级与管理',hard:'硬性信息',bonus:'加分'};
+const DEPTHS=['主导','独立负责','参与','协助','未说明'];
+const BANDS=['优','良','中','差'], POS=['高','中','低'];
+const PCT={优:{高:1,中:.95,低:.9},良:{高:.89,中:.8,低:.7},中:{高:.69,中:.55,低:.4},差:{高:.39,中:.2,低:0}};
+const DIMS=[
+ {key:'skill',name:'核心技能匹配',max:25,items:[{k:'must',n:'必需技能',m:12},{k:'depth',n:'专业能力深度',m:8},{k:'tools',n:'工具与技术栈',m:5}]},
+ {key:'exp',name:'岗位经验匹配',max:25,items:[{k:'resp',n:'工作职责相似度',m:10},{k:'years',n:'相关经验年限',m:5},{k:'result',n:'成果与业绩',m:7},{k:'complexity',n:'工作复杂度',m:3}]},
+ {key:'biz',name:'行业与业务匹配',max:15,items:[{k:'industry',n:'行业相关性',m:5},{k:'model',n:'商业模式匹配',m:5},{k:'market',n:'客户与市场经验',m:5}]},
+ {key:'level',name:'职级与管理匹配',max:10,items:[{k:'scope',n:'职级与职责范围',m:4},{k:'mgmt',n:'管理经验',m:3},{k:'indep',n:'独立负责能力',m:3}]},
+ {key:'hard',name:'硬性条件匹配',max:15,items:[{k:'loc',n:'工作地点与办公模式',m:4},{k:'lang',n:'语言要求',m:4},{k:'qual',n:'工作资格与其他限制',m:4},{k:'other',n:'其他明确门槛',m:3}]},
+ {key:'bonus',name:'加分项匹配',max:10,items:[{k:'pref',n:'优先技能或经验',m:4},{k:'resource',n:'特殊市场或客户资源',m:3},{k:'extra',n:'额外优势',m:3}]}
+];
+const HARD_CAT={'地点办公':'loc','语言':'lang','资格许可':'qual','其他':'other'};
+const SPEC={
+ must:'必需技能：JD 必需技能的掌握程度及真实落地证据，逐项对照 JD 必需技能',
+ depth:'专业能力深度：是否有实际项目、成果、落地案例证明专业能力',
+ tools:'工具与技术栈：是否实操过岗位所需工具、系统、技术',
+ resp:'工作职责相似度：是否实际承担过与 JD 核心职责相似的工作，区分主导/参与/协助',
+ result:'成果与业绩：是否有可验证的、量化的业务成果',
+ complexity:'工作复杂度：负责范围、客户规模、项目难度是否与岗位相近',
+ industry:'行业相关性：是否有 JD 要求行业的相关经验，相邻行业可按可迁移性判断',
+ model:'商业模式匹配：B2B/B2C/SaaS/企业服务等模式与岗位是否匹配',
+ market:'客户与市场经验：服务客户类型、目标市场、区域是否与岗位相关',
+ scope:'职级与职责范围：过往职级、权限是否匹配岗位层级',
+ mgmt:'管理经验：团队管理、跨部门协作、统筹推进能力',
+ indep:'独立负责能力：是否独立承接工作、解决核心问题、承担结果',
+ pref:'优先技能或经验：JD 中 preferred / nice-to-have 的能力与经验',
+ resource:'特殊市场或客户资源：岗位所需特定地区、客户群、渠道等稀缺资源',
+ extra:'额外优势：行业证书、跨文化经历、稀缺专业能力（仅限 JD 或招聘方设定范围，不看院校和公司名气）'
+};
+const GR={A:85,B:70,C:55};
+const GRADE_NAME={A:'优先推荐',B:'值得推荐',C:'备选',D:'暂不推荐'};
+
+const SAMPLE_RESUME=`【示例简历，虚构内容】林舟  上海  英语 CET-6，可商务沟通
+2021.03 - 至今  云帆信息科技（B2B SaaS）  高级客户经理
+- 独立负责华东区制造业与零售业企业客户的拓展与续约，年度签约额 780 万元，完成率 118%
+- 主导 3 个百万级项目的方案设计与商务谈判，协调售前、实施团队交付
+- 带 2 名客户经理，负责日常辅导和周报复盘
+2018.07 - 2021.02  明锐软件  销售专员
+- 协助销售经理整理客户数据，参与制作投标方案，跟进 20 余个中小企业线索
+技能：企业客户拓展、商务谈判、Salesforce、SQL 基础
+证书：PMP`;
+const SAMPLE_JD=`【示例岗位，虚构内容】高级客户拓展经理（B2B SaaS）
+工作地点：上海，每周 3 天到岗。
+职责：独立拓展大中型企业客户，负责从线索到签约的完整销售流程；与售前、实施团队协作交付；搭建并管理渠道伙伴。
+要求：4 年以上 B2B 销售经验；熟悉 SaaS 或企业服务行业；有商务谈判经验；熟练使用 CRM（Salesforce 优先）；英语可作为工作语言。
+优先：有制造业客户资源；有 PMP 等项目管理证书；有渠道管理经验。`;
+
+/* ---------- helpers ---------- */
+function h(tag,p,...kids){const e=document.createElement(tag);if(p)for(const k in p){const v=p[k];if(v==null||v===false)continue;if(k==='class')e.className=v;else if(k.slice(0,2)==='on')e.addEventListener(k.slice(2),v);else if(k==='value')continue;else if(k in e)e[k]=v;else e.setAttribute(k,v)}for(const c of kids.flat(3)){if(c==null||c===false)continue;e.append(c instanceof Node?c:String(c))}if(p&&p.value!=null)e.value=p.value;return e}
+const norm=s=>String(s||'').replace(/[\s　，。、；：,.;:!！?？"'“”‘’()（）\[\]【】\-—_·•*]/g,'').toLowerCase();
+const newId=p=>p+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const clone=o=>JSON.parse(JSON.stringify(o));
+const fmtDate=ms=>ms?new Date(ms).toLocaleDateString('zh-CN',{month:'numeric',day:'numeric'}):'';
+const r1=n=>Math.round(n*10)/10;
+function ym(s){const m=/^(\d{4})[-./年]?\s*(\d{1,2})?/.exec(String(s||''));return m?+m[1]*12+((+m[2]||1)-1):null}
+function endYm(s){if(!s||/至今|present|now|current/i.test(String(s))){const d=new Date();return d.getFullYear()*12+d.getMonth()}return ym(s)}
+function unionMonths(units){const iv=units.map(u=>[ym(u.start),endYm(u.end)]).filter(a=>a[0]!=null&&a[1]!=null&&a[1]>=a[0]).sort((a,b)=>a[0]-b[0]);let tot=0,cs=null,ce=null;for(const [s,e] of iv){if(cs==null){cs=s;ce=e}else if(s<=ce){ce=Math.max(ce,e)}else{tot+=ce-cs+1;cs=s;ce=e}}if(cs!=null)tot+=ce-cs+1;return tot}
+const errCopy=e=>({not_granted:'你没有允许使用 AI，无法拆分或评分。',rate_limited:'调用太频繁或已达用量上限，请稍后再试。',invalid_json:'AI 返回的内容无法解析，请重试一次。',session_expired:'登录已过期，请刷新页面。',sampling_disabled:'当前账号不可使用 AI。',refused:'AI 拒绝处理这段内容。',cancelled:'已停止。',auth:'密钥无效、已过期或没有权限，请在「设置」里检查。',prompt_too_large:'内容太长，请缩短后再试。'}[e&&e.code]||('调用失败：'+((e&&e.message)||'未知错误')));
+
+/* ---------- state ---------- */
+const S={tab:'resumes',db:null,sample:null,user:null,canWrite:true,loaded:{},resumes:[],jds:[],scores:[],names:{},
+  search:'',open:new Set(),del:null,draft:null,jdSel:null,sel:new Set(),run:null,gradeF:'all',dbErr:'',msg:{}};
+const byId=(arr,id)=>arr.find(x=>x.id===id);
+const who=id=>S.names[id]||'同事';
+const ready=()=>!!S.db&&S.canWrite;
+
+/* ---------- extraction ---------- */
+function extractPrompt(text){return `你是简历结构化助手。把下面的简历拆成「经历单元」和「标签」，只输出一个 JSON 对象，不要其他文字。
+
+规则：
+1. 只依据简历明确写出的内容，没写的不要补全；每个标签的 evidence 必须是简历中的原文片段，逐字复制，8-60 个字。
+2. depth 取值：主导 / 独立负责 / 参与 / 协助 / 未说明。"整理数据、协助制作"只能标协助；只在技能栏列出、没有经历支撑的技能标未说明。
+3. status 取值：明确（原文直接写了）/ 推断待确认（只能从上下文推断）。
+4. category 取值：skill 技能；tool 工具与系统；responsibility 职责（动作+对象+范围）；achievement 成果（尽量带数字）；industry 行业；model 商业模式（B2B/B2C/SaaS/企业服务等）；market 客户类型或市场区域；level 职级、带人数、决策范围；hard 硬性信息（工作地点、办公模式、语言及等级、工作许可、资质证书、学历）；bonus 证书、跨文化经历、稀缺资源。
+5. 每段工作或项目一个 unit；tag 的 unit_id 指向所属 unit，全局信息（技能栏、基本信息）填 null。
+6. name 用标准化短语，raw 保留简历原词。不要评价候选人。
+
+输出格式：
+{"name":"姓名，没有则空字符串","units":[{"id":"U1","company":"","title":"","start":"YYYY-MM","end":"YYYY-MM 或 至今","industry":"","model":"","customer":"","level":"","team_size":null}],"tags":[{"unit_id":"U1","category":"responsibility","name":"","raw":"","depth":"独立负责","status":"明确","evidence":"","section":"工作经历"}]}
+
+简历全文：
+`+text.slice(0,14000)}
+
+function normalizeExtract(raw,text,nameHint){
+  const nt=norm(text);
+  const units=(Array.isArray(raw&&raw.units)?raw.units:[]).slice(0,15).map((u,i)=>({id:'U'+(i+1),company:String(u.company||''),title:String(u.title||''),start:String(u.start||''),end:String(u.end||''),industry:String(u.industry||''),model:String(u.model||''),customer:String(u.customer||''),level:String(u.level||''),team_size:Number.isFinite(+u.team_size)&&u.team_size!=null?+u.team_size:null,_old:u.id}));
+  const idMap=Object.fromEntries(units.map(u=>[u._old,u.id]));units.forEach(u=>delete u._old);
+  const tags=(Array.isArray(raw&&raw.tags)?raw.tags:[]).slice(0,90).map((t,i)=>{
+    const ev=String(t.evidence||'').trim();const e=norm(ev);
+    return {id:'T'+(i+1),unit_id:idMap[t.unit_id]||null,category:CATS[t.category]?t.category:'skill',name:String(t.name||t.raw||'').slice(0,60),raw:String(t.raw||'').slice(0,60),
+      depth:DEPTHS.includes(t.depth)?t.depth:'未说明',status:t.status==='推断待确认'?'推断待确认':'明确',evidence:ev.slice(0,160),section:String(t.section||''),verified:e.length>=4&&nt.includes(e)}}).filter(t=>t.name);
+  return {name:String((raw&&raw.name)||nameHint||'').trim()||'未命名候选人',units,tags};
+}
+
+/* ---------- JD parsing ---------- */
+const emptyRules=()=>({must_skills:[],tools:[],responsibilities:[],min_years:null,salary:'',industry:'',model:'',market:'',level:'',management_required:false,hard:[],preferred:[]});
+function jdPrompt(text){return `你是招聘需求结构化助手。把下面的 JD 拆成评分规则草稿，只输出一个 JSON 对象，不要其他文字。
+
+规则：
+1. 只依据 JD 明确写出的内容；JD 没要求的字段留空字符串、null 或空数组，不要自己补充要求。
+2. must_skills 是 JD 的必备专业技能（weight 1-3，3 最关键）；tools 是工具/系统（required 表示是否必备）；responsibilities 是核心职责，3-5 条。
+3. min_years 是 JD 明确写的最低相关经验年限，没写填 null。salary 是 JD 写明的薪资范围原文，没写则空字符串。
+4. industry/model/market 只在 JD 明确要求行业、商业模式、客户或市场时填写，否则空字符串。level 只在 JD 明确要求资历或层级（如资深、经理、总监、N 年以上）时填写；“不要求很资深”“新人也可”这类表述一律留空。management_required 仅当 JD 明确要求带团队或管理经验时为 true。
+5. hard 是硬性条件（岗位标题或开头标注的工作地点、全职/兼职/实习、办公方式也必须写进来，地点放地点办公，雇佣形式放其他）：category 取 地点办公 / 语言 / 资格许可 / 其他；required 表示 JD 是否把它写成必须满足；eliminate 一律填 false，由招聘方自己决定。
+6. preferred 是 preferred / 优先 / nice-to-have 项，kind 取 技能经验 / 市场资源 / 额外优势。
+
+输出格式：
+{"title":"岗位名称","must_skills":[{"text":"","weight":2}],"tools":[{"text":"","required":true}],"responsibilities":[{"text":""}],"min_years":null,"salary":"","industry":"","model":"","market":"","level":"","management_required":false,"hard":[{"category":"地点办公","text":"","required":true,"eliminate":false}],"preferred":[{"kind":"技能经验","text":""}]}
+
+JD 全文：
+`+text.slice(0,12000)}
+function normalizeRules(r){
+  r=r||{};const arr=x=>Array.isArray(x)?x:[];const s=x=>String(x==null?'':x).trim();
+  const my=Number(r.min_years);
+  return {must_skills:arr(r.must_skills).map(x=>({text:s(x.text),weight:[1,2,3].includes(+x.weight)?+x.weight:2})).filter(x=>x.text),
+   tools:arr(r.tools).map(x=>({text:s(x.text),required:x.required!==false})).filter(x=>x.text),
+   responsibilities:arr(r.responsibilities).map(x=>({text:s(x.text||x)})).filter(x=>x.text),
+   min_years:Number.isFinite(my)&&r.min_years!=null&&my>0?my:null,salary:s(r.salary),industry:s(r.industry),model:s(r.model),market:s(r.market),level:s(r.level),management_required:r.management_required===true,
+   hard:arr(r.hard).map(x=>({category:HARD_CAT[x.category]?x.category:'其他',text:s(x.text),required:x.required!==false,eliminate:x.eliminate===true})).filter(x=>x.text),
+   preferred:arr(r.preferred).map(x=>({kind:['技能经验','市场资源','额外优势'].includes(x.kind)?x.kind:'技能经验',text:s(x.text)})).filter(x=>x.text)};
+}
+function applicability(R){
+  const hc=k=>R.hard.some(x=>HARD_CAT[x.category]===k), pk=k=>R.preferred.some(x=>x.kind===k);
+  return {must:R.must_skills.length>0,depth:true,tools:R.tools.length>0,resp:R.responsibilities.length>0,years:!!R.min_years,result:true,complexity:true,
+   industry:!!R.industry,model:!!R.model,market:!!R.market,scope:!!R.level,mgmt:R.management_required,indep:true,
+   loc:hc('loc'),lang:hc('lang'),qual:hc('qual'),other:hc('other'),pref:pk('技能经验'),resource:pk('市场资源'),extra:pk('额外优势')};
+}
+
+/* ---------- scoring ---------- */
+function scorePrompt(jd,resume,llmKeys){
+  const R=jd.rules;
+  const units=resume.units.map(u=>[u.id,u.company,u.title,u.start+'~'+u.end,u.industry&&'行业:'+u.industry,u.model&&'模式:'+u.model,u.customer&&'客户:'+u.customer,u.level&&'职级:'+u.level,u.team_size!=null&&'带'+u.team_size+'人'].filter(Boolean).join(' | ')).join('\n');
+  const tags=resume.tags.filter(t=>t.verified).map(t=>[t.id,CATS[t.category],t.name,'深度:'+t.depth,'状态:'+t.status,t.unit_id||'全局','原文:'+t.evidence].join(' | ')).join('\n');
+  const jdTxt=JSON.stringify({必需技能:R.must_skills,工具:R.tools,核心职责:R.responsibilities,最低年限:R.min_years,行业:R.industry,商业模式:R.model,客户市场:R.market,岗位层级:R.level,要求管理经验:R.management_required,优先项:R.preferred});
+  const hard=R.hard.map((x,i)=>i+': ['+x.category+'] '+x.text+(x.required?'（必备）':'（偏好）')).join('\n')||'（无）';
+  const spec=llmKeys.map(k=>'- '+k+'：'+SPEC[k]).join('\n');
+  return `你是严谨的招聘评估员。只依据下面「简历标签」中的证据，对候选人逐项评分判断。只输出一个 JSON 对象，不要其他文字。
+
+强制规则：
+1. 证据唯一：只能引用下面列出的标签编号（T开头）或经历单元编号（U开头）作为证据，简历没写的不得默认候选人具备。
+2. 区分缺失与未知：status 取 有证据 / 明确不足 / 信息不足。"明确不足"是简历显示做过但程度不够或做的是别的事；"信息不足"是简历没有相关证据，不等于不具备。
+3. 重实质轻形式：区分"主导/独立负责"和"参与/协助"，不要因为关键词出现就给高等级。
+4. 每项给出 band（优=基本齐全且有明确实操证据；良=满足大部分，少量轻微缺口；中=仅部分相关，核心有缺失；差=关键缺失）和 pos（该等级内的高/中/低）。status 不是"有证据"时 band 填"差"、pos 填"低"。
+5. 每项必须给 reason（引用简历内容的得分理由，一句话）、evidence_ids、gap（现存缺口，没有则空字符串）。
+6. 不要计算分数，不要因为院校或公司名气加分，同一个岗位对所有候选人用同样尺度。
+
+需要判断的子项：
+${spec}
+
+另外：
+- hard：对下面每条硬性条件给出 status（满足 / 部分满足 / 不满足 / 信息不足）、reason、evidence_ids，i 是条目序号。
+- relevant_unit_ids：与该岗位相关的经历单元编号，用来计算相关年限。
+- strengths 一句话核心匹配点；gaps 一句话主要缺口；to_confirm 面试或沟通中需要确认的事项数组；recommendation 一句推荐建议，说明面试重点。
+
+【JD】
+${jdTxt}
+
+【硬性条件】
+${hard}
+
+【候选人经历单元】
+${units||'（无）'}
+
+【候选人标签】
+${tags||'（无）'}
+
+输出格式：
+{"items":{"${llmKeys[0]}":{"status":"有证据","band":"良","pos":"中","reason":"","evidence_ids":["T1"],"gap":""}},"hard":[{"i":0,"status":"满足","reason":"","evidence_ids":["T2"]}],"relevant_unit_ids":["U1"],"strengths":"","gaps":"","to_confirm":[""],"recommendation":""}
+items 里要包含上面列出的每一个子项编号。`;
+}
+const rank=b=>BANDS.indexOf(b);
+function computeScore(jd,resume,llm){
+  const R=jd.rules,A=applicability(R);
+  const tags=new Map(resume.tags.filter(t=>t.verified).map(t=>[t.id,t]));
+  const units=new Map(resume.units.map(u=>[u.id,u]));
+  llm=llm||{};const L=llm.items||{};
+  const used=new Map();let sumS=0,sumM=0,sumU=0,lo=0,hi=0;const toConfirm=[];
+  const evOf=ids=>ids.map(id=>tags.has(id)?{id,name:tags.get(id).name,quote:tags.get(id).evidence}:{id,name:(units.get(id).company||'')+' '+(units.get(id).title||''),quote:(units.get(id).start||'')+' ~ '+(units.get(id).end||'')});
+  // hard items first
+  const hardRows=R.hard.map((x,i)=>{
+    const r=(Array.isArray(llm.hard)?llm.hard:[]).find(q=>+q.i===i)||{};
+    let st=['满足','部分满足','不满足','信息不足'].includes(r.status)?r.status:'信息不足';
+    const ids=[...new Set((Array.isArray(r.evidence_ids)?r.evidence_ids:[]).map(String).filter(id=>tags.has(id)||units.has(id)))];
+    if(st!=='信息不足'&&!ids.length)st='信息不足';
+    if(st==='信息不足'&&x.required)toConfirm.push(x.text+'：简历未提及，待确认');
+    return {i,category:x.category,text:x.text,required:x.required,eliminate:x.eliminate,status:st,reason:String(r.reason||'').slice(0,200),evidence:evOf(ids)};
+  });
+  const hardWarn=hardRows.some(x=>x.required&&x.status==='不满足');
+  const eliminated=hardRows.some(x=>x.eliminate&&x.status==='不满足');
+  const HOME={skill:'skill',tool:'skill',responsibility:'exp',achievement:'exp',industry:'biz',model:'biz',market:'biz',level:'level',hard:'hard',bonus:'bonus'};
+  const citedDims=new Map();
+  DIMS.forEach(d=>d.items.forEach(it=>{const r=L[it.k];if(!r||!A[it.k])return;(Array.isArray(r.evidence_ids)?r.evidence_ids:[]).map(String).forEach(id=>{if(!citedDims.has(id))citedDims.set(id,[]);const a=citedDims.get(id);if(!a.includes(d.key))a.push(d.key)})}));
+  const ownerOf=id=>{const a=citedDims.get(id)||[],t=tags.get(id),home=t&&HOME[t.category];return a.includes(home)?home:a[0]};
+  const dims=DIMS.map(d=>{
+    const items=d.items.map(it=>{
+      const base={k:it.k,name:it.n,max:it.m};
+      if(!A[it.k])return {...base,score:0,na:true};
+      sumM+=it.m;
+      if(d.key==='hard'){
+        const rows=hardRows.filter(x=>HARD_CAT[x.category]===it.k);
+        const v=x=>x.status==='满足'?1:x.status==='部分满足'?.5:x.status==='不满足'?0:0;
+        const avg=rows.reduce((a,x)=>a+v(x),0)/rows.length;
+        const avgLo=rows.reduce((a,x)=>a+(x.status==='信息不足'?0:v(x)),0)/rows.length;
+        const avgHi=rows.reduce((a,x)=>a+(x.status==='信息不足'?1:v(x)),0)/rows.length;
+        const sc=r1(it.m*avg);sumS+=sc;lo+=it.m*avgLo;hi+=it.m*avgHi;sumU+=it.m*rows.filter(x=>x.status==='信息不足').length/rows.length;
+        const worst=['不满足','信息不足','部分满足','满足'].find(s=>rows.some(x=>x.status===s));
+        return {...base,score:sc,status:worst,reason:rows.map(x=>x.text+'：'+x.status).join('；'),evidence:[].concat(...rows.map(x=>x.evidence)).slice(0,4),gap:''};
+      }
+      if(it.k==='years'){
+        const rel=(Array.isArray(llm.relevant_unit_ids)?llm.relevant_unit_ids:[]).map(String).filter(id=>units.has(id));
+        const relU=rel.map(id=>units.get(id));
+        const dated=relU.filter(u=>ym(u.start)!=null);
+        if(!rel.length||!dated.length){const st=rel.length?'信息不足':'明确不足';if(st==='信息不足')toConfirm.push('相关经验年限：经历缺少起止时间');hi+=it.m;if(st==='信息不足')sumU+=it.m;return {...base,score:0,status:st,reason:rel.length?'相关经历缺少起止时间，无法计算年限':'简历中没有识别到相关经历',evidence:[],gap:''}}
+        const yrs=unionMonths(dated)/12,pct=Math.min(1,yrs/R.min_years),sc=r1(it.m*pct);sumS+=sc;lo+=sc;hi+=sc;
+        return {...base,score:sc,status:'有证据',band:pct>=.9?'优':pct>=.7?'良':pct>=.4?'中':'差',reason:'累计相关经验约 '+r1(yrs)+' 年（重叠时间不重复计），JD 要求 '+R.min_years+' 年',evidence:evOf(rel),gap:pct<1?'未达到 JD 年限要求':''};
+      }
+      const r=L[it.k]||{};
+      let st=['有证据','明确不足','信息不足'].includes(r.status)?r.status:'信息不足';
+      let ids=[...new Set((Array.isArray(r.evidence_ids)?r.evidence_ids:[]).map(String).filter(id=>tags.has(id)||units.has(id)))];
+      if(st==='有证据'&&!ids.length)st='信息不足';
+      let band=BANDS.includes(r.band)?r.band:'差',pos=POS.includes(r.pos)?r.pos:'中';const flags=[];
+      if(st==='有证据'){
+        const cited=ids.map(id=>tags.get(id)).filter(Boolean);
+        const cap=why=>{if(rank(band)<2){band='中';pos='高'}flags.push(why)};
+        if(cited.length&&cited.every(t=>t.status==='推断待确认'))cap('证据均为推断待确认，最高计「中」');
+        if(['resp','must'].includes(it.k)&&cited.length&&cited.every(t=>['协助','未说明'].includes(t.depth)))cap('证据只显示协助或仅在技能栏列出，最高计「中」');
+        if(it.k==='indep'&&!cited.some(t=>['主导','独立负责'].includes(t.depth)))cap('没有主导或独立负责的证据，最高计「中」');
+        const borrowed=ids.filter(id=>tags.has(id)&&ownerOf(id)&&ownerOf(id)!==d.key),own=ids.filter(id=>!borrowed.includes(id));
+        if(borrowed.length&&!own.length)cap('证据全部已在其他维度计分，本项最高计「中」');else if(borrowed.length)flags.push('证据 '+borrowed.join('、')+' 已在其他维度计分，不重复计入');
+        ids.forEach(id=>{if(!used.has(id))used.set(id,d.key)});
+      }
+      const sc=st==='有证据'?r1(it.m*PCT[band][pos]):0;
+      if(st==='信息不足')toConfirm.push(it.n+'：简历缺少相关证据');
+      if(st!=='有证据'){band='差';pos='低'}
+      sumS+=sc;lo+=sc;hi+=st==='信息不足'?it.m:sc;if(st==='信息不足')sumU+=it.m;
+      return {...base,score:sc,status:st,band,pos,reason:String(r.reason||'').slice(0,240),evidence:st==='有证据'?evOf(ids):[],gap:String(r.gap||'').slice(0,200),flag:flags.join('；')};
+    });
+    const mx=items.filter(i=>!i.na).reduce((a,i)=>a+i.max,0);
+    return {key:d.key,name:d.name,max:d.max,applicable:mx,score:r1(items.reduce((a,i)=>a+i.score,0)),items};
+  });
+  const pct=x=>sumM?Math.round(x/sumM*100):0;
+  const den=sumM-sumU,total=den>0?Math.round(sumS/den*100):0;const grade=total>=GR.A?'A':total>=GR.B?'B':total>=GR.C?'C':'D';
+  const extra=(Array.isArray(llm.to_confirm)?llm.to_confirm:[]).filter(x=>typeof x==='string'&&x.trim()).map(x=>x.slice(0,120));
+  return {total,lo:pct(lo),hi:pct(hi),grade,finalGrade:hardWarn&&grade==='A'?'B':grade,hardWarn,eliminated,dims,hard:hardRows,
+    strengths:String(llm.strengths||'').slice(0,300),gaps:String(llm.gaps||'').slice(0,300),recommendation:String(llm.recommendation||'').slice(0,300),
+    toConfirm:[...new Set([...toConfirm,...extra,...(R.salary?['薪资预期是否在 '+R.salary+' 范围内']:[]),'可到岗时间，以及当前是在职、在读还是待业'])].slice(0,14)};
+}
+async function scoreOne(jd,resume,signal){
+  const A=applicability(jd.rules);
+  const keys=Object.keys(SPEC).filter(k=>A[k]);
+  const llm=await S.sample.json(scorePrompt(jd,resume,keys),{signal});
+  const res=computeScore(jd,resume,llm);
+  await S.db.doc('scores/'+jd.id+'__'+resume.id).set(JSON.parse(JSON.stringify({...res,jdId:jd.id,resumeId:resume.id,jdVersion:jd.version,by:S.meId||null,model:(window.RM&&RM.aiLabel())||'',at:Date.now()})));
+}
+const poolCache=new WeakMap();
+const grams=s=>{const n=norm(s),g=new Set();for(let i=0;i<n.length-1;i++)g.add(n.slice(i,i+2));return g};
+const poolOf=r=>{let p=poolCache.get(r);if(!p){p=new Set();for(const t of r.tags)if(t.verified)for(const g of grams(t.name+' '+t.raw+' '+t.evidence))p.add(g);poolCache.set(r,p)}return p};
+function recallAll(jd){
+  const N=S.resumes.length,df=new Map(),out=new Map();
+  for(const r of S.resumes)for(const g of poolOf(r))df.set(g,(df.get(g)||0)+1);
+  const w=g=>Math.log((N+1)/((df.get(g)||0)+1))+0.2;
+  const items=[...jd.rules.must_skills,...jd.rules.tools,...jd.rules.responsibilities].map(x=>x.text).filter(Boolean);
+  for(const r of S.resumes){
+    const p=poolOf(r);let tot=0;
+    for(const it of items){const gs=[...grams(it)];if(!gs.length)continue;let a=0,b=0;for(const g of gs){b+=w(g);if(p.has(g))a+=w(g)}tot+=b?a/b:0}
+    out.set(r.id,{pct:items.length?Math.round(tot/items.length*100):0});
+  }
+  return out;
+}
+function recall(jd,resume){
+  const items=[...jd.rules.must_skills.map(x=>x.text),...jd.rules.tools.map(x=>x.text)];
+  const vt=resume.tags.filter(t=>t.verified);
+  const hit=items.filter(it=>{const n=norm(it);if(n.length<2)return false;return vt.some(t=>{const a=norm(t.name),b=norm(t.raw);return a.includes(n)||b.includes(n)||(a.length>=2&&n.includes(a))})}).length;
+  return {hit,total:items.length};
+}
+
+/* ---------- shell ---------- */
+const TABS=[['resumes','简历库'],['jds','岗位规则'],['match','匹配评分']];
+function build(){
+  const tabs=document.getElementById('tabs');
+  TABS.forEach(([k,n])=>tabs.append(h('button',{role:'tab',id:'tab-'+k,'aria-selected':String(k===S.tab),onclick:()=>{S.tab=k;render()}},n)));
+  const main=document.getElementById('main');
+  main.append(buildResumes(),buildJds(),buildMatch());
+  render();
+}
+function setMsg(k,t,err){S.msg[k]={t,err};const e=document.getElementById('msg-'+k);if(e){e.textContent=t||'';e.className='msg'+(err?' err':'')}}
+
+/* ---------- file reading (PDF / Word / text) ---------- */
+function loadScript(src){return new Promise((res,rej)=>{const s=document.createElement('script');s.src=src;s.onload=res;s.onerror=()=>rej(new Error('读取 PDF/Word 所需的组件加载失败，请检查网络，或改为粘贴文字。'));document.head.append(s)})}
+async function readPdf(buf){
+  if(!window.pdfjsLib)await loadScript('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js');
+  window.pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+  const pdf=await window.pdfjsLib.getDocument({data:buf}).promise,out=[];
+  for(let i=1;i<=Math.min(pdf.numPages,12);i++){
+    const c=await (await pdf.getPage(i)).getTextContent();let line='',y=null;
+    for(const it of c.items){if(y!==null&&Math.abs(it.transform[5]-y)>3){out.push(line);line=''}line+=it.str;y=it.transform[5]}
+    out.push(line);
+  }
+  return out.join('\n');
+}
+async function readDocx(buf){
+  if(!window.mammoth)await loadScript('https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js');
+  return (await window.mammoth.extractRawText({arrayBuffer:buf})).value;
+}
+async function readResumeFile(f){
+  const ext=(f.name.split('.').pop()||'').toLowerCase();let t='';
+  if(ext==='pdf')t=await readPdf(await f.arrayBuffer());
+  else if(ext==='docx')t=await readDocx(await f.arrayBuffer());
+  else if(ext==='doc')throw new Error('不支持旧版 .doc，请另存为 .docx 或 PDF。');
+  else if(['txt','md'].includes(ext))t=await f.text();
+  else throw new Error('支持 PDF、Word(.docx)、.txt、.md。');
+  t=t.replace(/[ \t]+\n/g,'\n').replace(/\n{3,}/g,'\n\n').replace(/([一-鿿，。；：、（）])[ \t]+(?=[一-鿿，。；：、（）])/g,'$1').trim();
+  if(t.length<60)throw new Error('没有读到足够的文字，可能是扫描件或图片型文件，请粘贴文字。');
+  return t;
+}
+
+/* ---------- resumes tab ---------- */
+function buildResumes(){
+  const name=h('input',{type:'text',id:'r-name',placeholder:'姓名（可留空，自动识别）'});
+  const txt=h('textarea',{id:'r-text',placeholder:'粘贴简历全文，或在下方上传 PDF / Word 文件，文字会自动读入这里。'});
+  const file=h('input',{type:'file',id:'r-file',accept:'.pdf,.docx,.txt,.md',multiple:true,onchange:async e=>{const fs=[...e.target.files];if(fs.length>1){batchImport(fs);return}const f=fs[0];if(!f)return;setMsg('resume','正在读取 '+f.name+'…');try{txt.value=await readResumeFile(f);if(!name.value)name.value=f.name.replace(/\.[^.]+$/,'');setMsg('resume','已读入 '+f.name+'，请检查文本后点「拆分标签并入库」。')}catch(x){setMsg('resume',x.message||'读取失败',true)}}});
+  const go=h('button',{class:'btn',id:'r-go',onclick:addResume},'拆分标签并入库');
+  const ex=h('button',{class:'btn quiet',onclick:()=>{txt.value=SAMPLE_RESUME}},'填入示例简历');
+  const left=h('section',{class:'panel'},h('h2',null,'录入简历'),
+    h('label',{class:'f',for:'r-name'},'姓名'),name,h('label',{class:'f',for:'r-text'},'简历文本'),txt,
+    h('label',{class:'f',for:'r-file'},'或上传文件（PDF、Word、txt、md，可多选批量导入）'),file,
+    h('div',{class:'actions'},go,ex),h('div',{class:'msg',id:'msg-resume'}),h('div',{id:'r-batch',style:'margin-top:6px'}),
+    h('p',{class:'note'},'扫描件或图片型 PDF 没有文字层，读不出内容，请粘贴文字。拆分由 AI 完成，每个标签都要附简历原文，原文对不上的标签不会参与评分。'));
+  const search=h('input',{type:'search',id:'r-search',placeholder:'按姓名、标签搜索，如 SaaS、Salesforce',oninput:e=>{S.search=e.target.value;renderResumes()}});
+  const right=h('section',{class:'panel'},h('h2',{id:'r-title'},'简历库'),search,h('div',{id:'r-list',class:'list',style:'margin-top:12px'}));
+  return h('div',{id:'pane-resumes',class:'cols'},left,right);
+}
+async function addResume(){
+  const text=document.getElementById('r-text').value.trim(),nm=document.getElementById('r-name').value.trim();
+  if(!S.sample)return setMsg('resume','当前环境无法使用 AI。',true);
+  if(!ready())return setMsg('resume','你没有写入共享库的权限，或共享库未连接。',true);
+  if(text.length<60)return setMsg('resume','简历文本太短，请粘贴完整内容。',true);
+  const b=document.getElementById('r-go');b.disabled=true;setMsg('resume','AI 正在拆分标签，通常需要 20 到 60 秒…');
+  try{
+    const raw=await S.sample.json(extractPrompt(text));
+    const p=normalizeExtract(raw,text,nm);
+    if(!p.tags.length)throw {message:'没有识别出任何标签，请检查简历文本'};
+    await S.db.doc('resumes/'+newId('r')).set({name:p.name,text:text.slice(0,30000),units:p.units,tags:p.tags,by:S.meId||null,at:Date.now()});
+    const bad=p.tags.filter(t=>!t.verified).length;
+    setMsg('resume','已入库：'+p.name+'，'+p.tags.length+' 个标签'+(bad?'，其中 '+bad+' 个原文对不上，已排除评分':'')+'。');
+    document.getElementById('r-text').value='';document.getElementById('r-name').value='';document.getElementById('r-file').value='';
+  }catch(e){setMsg('resume',errCopy(e),true)}finally{b.disabled=false}
+}
+async function batchImport(files){
+  const inp=document.getElementById('r-file');
+  if(!S.sample)return setMsg('resume','当前环境无法使用 AI。',true);
+  if(!ready())return setMsg('resume','你没有写入共享库的权限，或共享库未连接。',true);
+  files=files.slice(0,30);
+  const items=files.map(f=>({f,st:'等待'}));let stop=false;
+  const box=document.getElementById('r-batch');
+  const draw=()=>box.replaceChildren(...items.map(it=>h('div',{class:'cand'},h('div',{class:'grow',style:'font-size:13px;overflow-wrap:anywhere'},it.f.name),h('span',{class:'chip '+(it.st==='完成'?'good':it.st.startsWith('失败')?'bad':'dim')},it.st))));
+  draw();setMsg('resume','批量导入中（一次最多 30 份），每份约 30 到 60 秒，请保持页面打开…');
+  const q=items.slice();
+  const worker=async()=>{
+    while(q.length&&!stop){
+      const it=q.shift();
+      try{
+        it.st='读取中';draw();const t=await readResumeFile(it.f);
+        it.st='拆分中';draw();
+        const raw=await S.sample.json(extractPrompt(t));
+        const p=normalizeExtract(raw,t,it.f.name.replace(/\.[^.]+$/,''));
+        if(!p.tags.length)throw new Error('没有识别出标签');
+        await S.db.doc('resumes/'+newId('r')).set({name:p.name,text:t.slice(0,30000),units:p.units,tags:p.tags,by:S.meId||null,at:Date.now()});
+        it.st='完成';
+      }catch(e){
+        it.st='失败：'+String(e&&e.code?errCopy(e):(e&&e.message)||'未知错误').slice(0,26);
+        if(e&&['rate_limited','not_granted','sampling_disabled','session_expired'].includes(e.code))stop=true;
+      }
+      draw();
+    }
+  };
+  await Promise.all([worker(),worker()]);
+  const ok=items.filter(i=>i.st==='完成').length,fail=items.filter(i=>i.st.startsWith('失败')).length,wait=items.filter(i=>i.st==='等待').length;
+  setMsg('resume','批量导入结束：成功 '+ok+' 份，失败 '+fail+' 份'+(wait?'，未处理 '+wait+' 份（已因限流或授权问题中止）':'')+'。',ok<items.length);
+  inp.value='';
+}
+function tagMatches(r,q){if(!q)return true;const n=norm(q);return norm(r.name).includes(n)||r.tags.some(t=>norm(t.name+t.raw).includes(n))}
+function renderResumes(){
+  const box=document.getElementById('r-list');if(!box)return;
+  document.getElementById('r-title').textContent='简历库（'+S.resumes.length+'）';
+  const list=S.resumes.filter(r=>tagMatches(r,S.search)).sort((a,b)=>(b.at||0)-(a.at||0));
+  if(!S.loaded.resumes){box.replaceChildren(h('div',{class:'empty'},S.dbErr?'共享库连接失败，请刷新重试。':'正在连接共享库…'));return}
+  if(!S.resumes.length){box.replaceChildren(h('div',{class:'empty'},'还没有简历。在左侧粘贴一份简历并点「拆分标签并入库」，同事也能立刻看到。'));return}
+  if(!list.length){box.replaceChildren(h('div',{class:'empty'},'没有符合搜索的简历。'));return}
+  box.replaceChildren(...list.map(resumeCard));
+}
+function resumeCard(r){
+  const open=S.open.has('r:'+r.id),vt=r.tags.filter(t=>t.verified),bad=r.tags.length-vt.length;
+  const yrs=r1(unionMonths(r.units)/12);
+  const top=['skill','tool','industry','model'].flatMap(c=>vt.filter(t=>t.category===c)).slice(0,8);
+  const delKey='r:'+r.id;
+  const del=h('button',{class:'btn danger sm',disabled:!ready(),onclick:async e=>{e.stopPropagation();if(S.del!==delKey){S.del=delKey;renderResumes();setTimeout(()=>{if(S.del===delKey){S.del=null;renderResumes()}},4000);return}S.del=null;try{await Promise.all([S.db.doc('resumes/'+r.id).delete(),...S.scores.filter(s=>s.resumeId===r.id).map(s=>S.db.doc('scores/'+s.id).delete())])}catch(x){setMsg('resume',errCopy(x),true)}}},S.del===delKey?'确认删除？':'删除');
+  const head=h('div',{class:'card-h'},
+    h('div',{style:'min-width:0'},h('div',{class:'name'},r.name),h('div',{class:'meta'},'录入 '+who(r.by)+' · '+fmtDate(r.at)+' · '+r.units.length+' 段经历'+(yrs?' · 约 '+yrs+' 年':'')+' · '+vt.length+' 个有效标签'+(bad?' · '+bad+' 个原文未找到':''))),
+    h('div',{class:'actions',style:'margin:0'},h('button',{class:'btn ghost sm',onclick:()=>{open?S.open.delete('r:'+r.id):S.open.add('r:'+r.id);renderResumes()}},open?'收起':'查看标签'),del));
+  const card=h('article',{class:'card'},head,h('div',{class:'chips'},top.map(t=>h('span',{class:'chip'},t.name))));
+  if(open){
+    const d=h('div',{class:'detail'});
+    if(r.units.length)d.append(h('h3',{style:'margin-top:0'},'经历单元'),...r.units.map(u=>h('div',{class:'tag'},h('span',{class:'name',style:'font-size:13px'},(u.company||'未写公司')+' · '+(u.title||'未写岗位')),h('div',{class:'q'},[u.start+' ~ '+u.end,u.industry,u.model,u.customer,u.level,u.team_size!=null&&'带 '+u.team_size+' 人'].filter(Boolean).join(' · ')))));
+    for(const c of Object.keys(CATS)){
+      const ts=r.tags.filter(t=>t.category===c);if(!ts.length)continue;
+      d.append(h('h3',null,CATS[c]),...ts.map(t=>h('div',{class:'tag'+(t.verified?'':' bad')},h('span',{class:'nm'},t.name),' ',h('span',{class:'chip dim'},t.depth),t.status==='推断待确认'&&h('span',{class:'chip warn',style:'margin-left:4px'},'推断待确认'),!t.verified&&h('span',{class:'chip bad',style:'margin-left:4px'},'原文未找到'),h('div',{class:'q'},'“'+t.evidence+'”'+(t.section?' · '+t.section:'')))));
+    }
+    card.append(d);
+  }
+  return card;
+}
+
+/* ---------- JD tab ---------- */
+function buildJds(){
+  const left=h('section',{class:'panel'},h('h2',null,'岗位'),h('div',{class:'jdlist',id:'jd-list'}),h('button',{class:'btn ghost',onclick:()=>{S.draft={id:null,title:'',text:'',rules:emptyRules(),version:0};renderJds()}},'+ 新建岗位'));
+  const right=h('section',{class:'panel',id:'jd-editor'});
+  return h('div',{id:'pane-jds',class:'cols',hidden:true},left,right);
+}
+function selectJd(j){S.draft={id:j.id,title:j.title,text:j.text||'',rules:normalizeRules(clone(j.rules)),version:j.version||1};renderJds()}
+function renderJds(soft){
+  const lst=document.getElementById('jd-list');if(!lst)return;
+  lst.replaceChildren(...(S.jds.length?S.jds.slice().sort((a,b)=>(b.at||0)-(a.at||0)).map(j=>h('button',{class:'jdbtn','aria-current':String(!!S.draft&&S.draft.id===j.id),onclick:()=>selectJd(j)},j.title||'未命名岗位',h('small',null,'规则 v'+j.version+' · '+who(j.by)+' · '+fmtDate(j.at)))):[h('div',{class:'empty',style:'padding:14px'},S.loaded.jds?'还没有岗位。':'正在连接共享库…')]));
+  const ed=document.getElementById('jd-editor');
+  if(soft&&S.draft&&ed.contains(document.activeElement))return;
+  if(!S.draft){ed.replaceChildren(h('h2',null,'岗位规则'),h('div',{class:'empty'},'选择左侧岗位，或新建一个。粘贴 JD 后由 AI 拆成规则草稿，你确认后锁定，之后所有人都按同一份规则评分。'));return}
+  const D=S.draft;
+  const title=h('input',{type:'text',id:'jd-title',value:D.title,placeholder:'岗位名称',oninput:e=>D.title=e.target.value});
+  const text=h('textarea',{id:'jd-text',placeholder:'粘贴 JD 全文',oninput:e=>D.text=e.target.value},'');text.value=D.text;
+  const parse=h('button',{class:'btn',id:'jd-parse',onclick:parseJd},'用 AI 解析 JD');
+  const ex=h('button',{class:'btn quiet',onclick:()=>{D.text=SAMPLE_JD;D.title=D.title||'高级客户拓展经理（示例）';renderJds()}},'填入示例 JD');
+  const R=D.rules;
+  const confirm=h('button',{class:'btn',id:'jd-save',disabled:!ready(),onclick:saveJd},D.id?'确认规则，保存为 v'+(D.version+1):'确认规则并保存');
+  const del=D.id&&h('button',{class:'btn danger',disabled:!ready(),onclick:async e=>{if(S.del!=='j:'+D.id){S.del='j:'+D.id;e.target.textContent='确认删除岗位及其评分？';return}S.del=null;try{await Promise.all([S.db.doc('jds/'+D.id).delete(),...S.scores.filter(s=>s.jdId===D.id).map(s=>S.db.doc('scores/'+s.id).delete())]);S.draft=null;renderJds()}catch(x){setMsg('jd',errCopy(x),true)}}},'删除岗位');
+  ed.replaceChildren(h('h2',null,D.id?'编辑规则（当前 v'+D.version+'）':'新建岗位'),
+    h('label',{class:'f',for:'jd-title'},'岗位名称'),title,h('label',{class:'f',for:'jd-text'},'JD 原文'),text,
+    h('div',{class:'actions'},parse,ex),h('div',{class:'msg',id:'msg-jd'}),
+    h('h3',null,'评分规则（可直接修改）'),rulesForm(R),
+    h('div',{class:'actions'},confirm,del),
+    h('p',{class:'note'},'没有填写的行业、商业模式、客户市场、管理要求会按「不适用」处理，不会因此扣分，总分按适用项折算为 100 分。「不满足即淘汰」由你勾选，系统不会替你判定。保存新版本后，旧评分会标记为「规则已更新」。'));
+  if(S.msg.jd)setMsg('jd',S.msg.jd.t,S.msg.jd.err);
+}
+function rows(arr,render,tpl,label){
+  const wrap=h('div');
+  const redraw=()=>wrap.replaceChildren(...arr.map((it,i)=>h('div',{class:'row'},render(it),h('button',{class:'x',title:'删除这一条','aria-label':'删除这一条',onclick:()=>{arr.splice(i,1);redraw()}},'×'))),h('button',{class:'btn ghost sm',onclick:()=>{arr.push(clone(tpl));redraw()}},'+ '+label));
+  redraw();return wrap;
+}
+const tIn=(o,k,ph)=>h('input',{type:'text',value:o[k]||'',placeholder:ph,'aria-label':ph,oninput:e=>o[k]=e.target.value});
+const sIn=(o,k,opts,label)=>h('select',{'aria-label':label,value:o[k],onchange:e=>o[k]=isNaN(+opts[0])?e.target.value:+e.target.value},opts.map(x=>h('option',{value:x},x)));
+const cIn=(o,k,t)=>h('label',null,h('input',{type:'checkbox',checked:!!o[k],onchange:e=>o[k]=e.target.checked}),t);
+function rulesForm(R){
+  const f=h('div',{class:'led'});
+  f.append(h('h3',null,'必备技能（权重 3 最关键）'),rows(R.must_skills,it=>[tIn(it,'text','技能，如 企业客户拓展'),sIn(it,'weight',[1,2,3],'权重')],{text:'',weight:2},'添加技能'));
+  f.append(h('h3',null,'工具与系统'),rows(R.tools,it=>[tIn(it,'text','工具，如 Salesforce'),cIn(it,'required','必备')],{text:'',required:true},'添加工具'));
+  f.append(h('h3',null,'核心职责'),rows(R.responsibilities,it=>[tIn(it,'text','岗位真正要做的事')],{text:''},'添加职责'));
+  const mi=h('input',{type:'number',min:0,step:.5,id:'jd-years',value:R.min_years==null?'':R.min_years,placeholder:'不限','aria-label':'最低相关经验年限',oninput:e=>R.min_years=e.target.value===''?null:+e.target.value});
+  f.append(h('h3',null,'经验与背景'),h('div',{class:'grid2'},h('div',null,h('label',{class:'f',for:'jd-years'},'最低相关经验年限'),mi),h('div',null,h('label',{class:'f'},'行业要求（空 = 无要求）'),tIn(R,'industry','如 企业 SaaS')),h('div',null,h('label',{class:'f'},'商业模式（空 = 无要求）'),tIn(R,'model','如 B2B')),h('div',null,h('label',{class:'f'},'客户或市场（空 = 无要求）'),tIn(R,'market','如 大型制造企业')),h('div',null,h('label',{class:'f'},'岗位层级（空 = 不考核）'),tIn(R,'level','如 高级个人贡献者')),h('div',null,h('label',{class:'f'},'薪资范围（只提醒确认，不计分）'),tIn(R,'salary','如 12-15K')),h('div',{style:'align-self:end;padding-bottom:6px'},h('div',{class:'led'},h('div',{class:'row'},cIn(R,'management_required','要求管理经验'))))));
+  f.append(h('h3',null,'硬性条件'),rows(R.hard,it=>[sIn(it,'category',Object.keys(HARD_CAT),'类别'),tIn(it,'text','条件，如 常驻上海'),cIn(it,'required','必备'),cIn(it,'eliminate','不满足即淘汰')],{category:'地点办公',text:'',required:true,eliminate:false},'添加硬性条件'));
+  f.append(h('h3',null,'优先项（只用于加分）'),rows(R.preferred,it=>[sIn(it,'kind',['技能经验','市场资源','额外优势'],'类型'),tIn(it,'text','如 有渠道管理经验')],{kind:'技能经验',text:''},'添加优先项'));
+  return f;
+}
+async function parseJd(){
+  const D=S.draft;if(!D)return;
+  if(!S.sample)return setMsg('jd','当前环境无法使用 AI。',true);
+  if((D.text||'').trim().length<40)return setMsg('jd','请先粘贴 JD 全文。',true);
+  const b=document.getElementById('jd-parse');b.disabled=true;setMsg('jd','AI 正在拆解 JD…');
+  try{
+    const raw=await S.sample.json(jdPrompt(D.text));
+    D.rules=normalizeRules(raw);if(!D.title&&raw&&raw.title)D.title=String(raw.title);
+    S.msg.jd={t:'已生成规则草稿，请逐项核对并修改，再点「确认规则」。',err:false};renderJds();
+  }catch(e){setMsg('jd',errCopy(e),true);b.disabled=false}
+}
+async function saveJd(){
+  const D=S.draft;if(!D)return;const R=normalizeRules(D.rules);
+  if(!D.title.trim())return setMsg('jd','请填写岗位名称。',true);
+  if(!R.must_skills.length&&!R.responsibilities.length)return setMsg('jd','至少需要一条必备技能或核心职责。',true);
+  const id=D.id||newId('j'),version=(D.version||0)+1;
+  try{
+    await S.db.doc('jds/'+id).set({title:D.title.trim(),text:D.text||'',rules:R,version,by:S.meId||null,at:Date.now()});
+    D.id=id;D.version=version;D.rules=R;S.msg.jd={t:'已保存，规则版本 v'+version+'。',err:false};S.jdSel=S.jdSel||id;renderJds();
+  }catch(e){setMsg('jd',errCopy(e),true)}
+}
+
+/* ---------- match tab ---------- */
+function buildMatch(){
+  const sel=h('select',{id:'m-jd','aria-label':'选择岗位',onchange:e=>{S.jdSel=e.target.value;S.sel=new Set();renderMatch()}});
+  const jq=h('input',{type:'search',id:'m-jdq',placeholder:'搜索岗位名称',value:S.jdQ||'','aria-label':'搜索岗位',oninput:e=>{S.jdQ=e.target.value;renderMatch()}});
+  const cq=h('input',{type:'search',id:'m-cq',placeholder:'搜索候选人：姓名，或简历里的技能、公司、经历',value:S.candQ||'','aria-label':'搜索候选人',oninput:e=>{S.candQ=e.target.value;renderMatch()}});
+  const left=h('section',{class:'panel stack'},h('div',{class:'stack',style:'gap:8px'},h('h2',null,'选择岗位与候选人'),jq,sel,h('div',{id:'m-rules',class:'chips'}),cq),h('div',{id:'m-run'}),h('div',{id:'m-cands'}));
+  const right=h('section',{class:'panel'},h('h2',{id:'m-title'},'评分结果'),h('div',{class:'filters',id:'m-filters'}),h('div',{class:'list',id:'m-results'}));
+  return h('div',{id:'pane-match',class:'cols',hidden:true},left,right);
+}
+function curJd(){return byId(S.jds,S.jdSel)}
+function renderMatch(){
+  const sel=document.getElementById('m-jd');if(!sel)return;
+  if(!S.jdSel||!byId(S.jds,S.jdSel))S.jdSel=S.jds[0]?S.jds[0].id:null;
+  const jq=norm(S.jdQ),jl=S.jds.filter(j=>!jq||j.id===S.jdSel||norm(j.title).includes(jq));
+  sel.replaceChildren(...(jl.length?jl.map(j=>h('option',{value:j.id},(j.title||'未命名岗位')+'（v'+j.version+'）')):[h('option',{value:''},S.jds.length?'没有匹配的岗位':'还没有岗位')]));
+  if(jq&&S.jds.length&&jl.length===1&&jl[0].id===S.jdSel&&!norm(jl[0].title).includes(jq))sel.prepend(h('option',{value:'',disabled:true},'没有匹配的岗位，下面是当前选中的'));
+  sel.value=S.jdSel||'';
+  const jd=curJd(),cands=document.getElementById('m-cands'),rules=document.getElementById('m-rules'),run=document.getElementById('m-run');
+  if(!jd){rules.replaceChildren();cands.replaceChildren(h('div',{class:'empty'},'先在「岗位规则」页确认一个岗位。'));run.replaceChildren();renderResults();return}
+  const R=jd.rules,A=applicability(R);
+  rules.replaceChildren(...[R.must_skills.length&&R.must_skills.length+' 项必备技能',R.min_years&&'≥'+R.min_years+' 年',R.hard.length&&R.hard.length+' 项硬性条件',R.preferred.length&&R.preferred.length+' 项优先',!A.industry&&'行业不限',!A.mgmt&&'不考核管理'].filter(Boolean).map(t=>h('span',{class:'chip dim'},t)));
+  if(!S.resumes.length){cands.replaceChildren(h('div',{class:'empty'},'简历库还是空的，先去「简历库」录入。'));run.replaceChildren();renderResults();return}
+  const rm=recallAll(jd),cq=norm(S.candQ);
+  const hay=r=>norm(r.name+' '+r.tags.map(t=>t.name+' '+t.raw).join(' ')+' '+(r.units||[]).map(u=>(u.company||'')+(u.title||'')+(u.role||'')).join(' '));
+  const all0=S.resumes.map(r=>({r,rc:rm.get(r.id),sc:S.scores.find(s=>s.jdId===jd.id&&s.resumeId===r.id)})).sort((a,b)=>b.rc.pct-a.rc.pct);
+  const info=cq?all0.filter(x=>hay(x.r).includes(cq)):all0;
+  const top=n=>{S.sel=new Set(info.slice(0,n).map(x=>x.r.id));renderMatch()};
+  const busy=!!S.run&&!S.run.finished;
+  cands.replaceChildren(...[
+    h('div',{class:'actions',style:'margin:0 0 8px'},h('button',{class:'btn ghost sm',onclick:()=>{S.sel=new Set(info.map(x=>x.r.id));renderMatch()}},cq?'全选搜索结果':'全选'),h('button',{class:'btn ghost sm',onclick:()=>top(10)},'相关度前 10'),h('button',{class:'btn quiet sm',onclick:()=>{S.sel=new Set();renderMatch()}},'清空'),h('button',{class:'btn ghost sm',onclick:()=>{S.sel=new Set(info.filter(x=>!x.sc||x.sc.jdVersion!==jd.version).map(x=>x.r.id));renderMatch()}},'只选未评分')),
+    cq&&h('div',{class:'meta',style:'margin:0 0 6px'},'搜索结果 '+info.length+' / '+S.resumes.length+' 人'),
+    !info.length&&h('div',{class:'empty'},'没有匹配的候选人。'),
+    h('div',{style:'max-height:52vh;overflow:auto'},...info.map(({r,rc,sc})=>h('label',{class:'cand'},h('input',{type:'checkbox',checked:S.sel.has(r.id),disabled:busy,onchange:e=>{e.target.checked?S.sel.add(r.id):S.sel.delete(r.id);renderMatch()}}),h('div',{class:'grow'},h('div',null,r.name),h('div',{class:'meta'},'与岗位要求相关度 '+rc.pct+'（仅供排序参考）')),
+      S.run&&S.run.state[r.id]?h('span',{class:'chip '+(S.run.state[r.id]==='完成'?'good':S.run.state[r.id].startsWith('失败')?'bad':'dim')},S.run.state[r.id]):sc?(sc.jdVersion!==jd.version?h('span',{class:'chip warn'},'规则已更新'):h('span',{class:'chip good'},'已评分 '+sc.total)):h('span',{class:'chip dim'},'未评分'))))].filter(Boolean));
+  const n=S.sel.size;
+  const go=h('button',{class:'btn',disabled:busy||!n||!S.sample||!ready(),onclick:startRun},busy?'评分中…':'开始评分（'+n+' 人）');
+  const stop=busy&&h('button',{class:'btn quiet',onclick:()=>S.run.ctl.abort()},'停止');
+  const pr=S.run&&h('div',null,h('div',{class:'prog'},h('i',{style:'width:'+Math.round(S.run.done/S.run.total*100)+'%'})),h('div',{class:'msg',style:S.run.err?'color:var(--bad)':''},S.run.err||(S.run.finished?'已完成 '+S.run.done+'/'+S.run.total:'已完成 '+S.run.done+'/'+S.run.total+'，AI 逐份评分，速度取决于所选模型')));
+  run.replaceChildren(...[h('div',{class:'actions',style:'margin:0'},go,stop),pr,!S.sample&&h('div',{class:'msg err'},'还没接入 AI，请先点右上角「设置」。')].filter(Boolean));
+  renderResults();
+}
+async function startRun(){
+  const jd=curJd();if(!jd||!S.sel.size)return;
+  const ids=[...S.sel],run=S.run={total:ids.length,done:0,state:{},ctl:new AbortController(),finished:false,err:''};
+  ids.forEach(id=>run.state[id]='等待');renderMatch();
+  const queue=ids.slice();
+  const worker=async()=>{
+    while(queue.length&&!run.ctl.signal.aborted&&!run.stopAll){
+      const id=queue.shift(),r=byId(S.resumes,id);if(!r){run.done++;continue}
+      run.state[id]='评分中';renderMatch();
+      try{await scoreOne(jd,r,run.ctl.signal);run.state[id]='完成'}
+      catch(e){run.state[id]='失败';if(e&&['rate_limited','not_granted','sampling_disabled','session_expired'].includes(e.code)){run.stopAll=true;run.err=errCopy(e)}else if(!(e&&e.code==='cancelled'))run.state[id]='失败：'+errCopy(e).slice(0,18);else run.state[id]='已停止'}
+      run.done++;renderMatch();
+    }
+  };
+  await Promise.all([worker(),worker()]);
+  run.finished=true;S.sel=new Set();renderMatch();
+}
+function renderResults(){
+  const box=document.getElementById('m-results');if(!box)return;
+  const jd=curJd(),fb=document.getElementById('m-filters');
+  if(!jd){box.replaceChildren(h('div',{class:'empty'},'选择岗位后，评分结果显示在这里。'));fb.replaceChildren();return}
+  const all=S.scores.filter(s=>s.jdId===jd.id&&byId(S.resumes,s.resumeId));
+  document.getElementById('m-title').textContent='评分结果（'+all.length+'）';
+  if(!all.length){fb.replaceChildren();box.replaceChildren(h('div',{class:'empty'},'还没有评分。在左侧勾选候选人，点「开始评分」。结果会写入共享库，同事打开页面即可看到。'));return}
+  const cnt=g=>all.filter(s=>(s.finalGrade||s.grade)===g).length;
+  fb.replaceChildren(...[['all','全部 '+all.length],...['A','B','C','D'].map(g=>[g,g+' 级 '+cnt(g)])].map(([k,t])=>h('button',{class:'chip',type:'button','aria-pressed':String(S.gradeF===k),onclick:()=>{S.gradeF=k;renderResults()}},t)),h('span',{style:'flex:1'}),h('button',{class:'btn ghost sm',onclick:()=>exportCsv(jd,all)},'导出 CSV'));
+  const list=all.filter(s=>S.gradeF==='all'||(s.finalGrade||s.grade)===S.gradeF).sort((a,b)=>(a.eliminated?1:0)-(b.eliminated?1:0)||b.total-a.total);
+  box.replaceChildren(...list.map(s=>resultCard(s,jd)));
+}
+function timelineHints(units){
+  const out=[],us=(units||[]).filter(u=>ym(u.start)!=null);if(!us.length)return out;
+  const dur=u=>{const e=endYm(u.end);return e==null?null:e-ym(u.start)+1};
+  const short=us.filter(u=>{const d=dur(u);return d!=null&&d<6});
+  if(us.length>=3&&short.length>=2)out.push(us.length+' 段经历中 '+short.length+' 段不足 6 个月（可能是实习或短期项目）');
+  const last=us.slice().sort((a,b)=>(endYm(b.end)||0)-(endYm(a.end)||0))[0];
+  if(last&&!/至今|present|now|current/i.test(String(last.end||''))){const d=new Date(),gap=d.getFullYear()*12+d.getMonth()-endYm(last.end);if(gap>=3)out.push('最近一段经历结束于 '+last.end+'，距今约 '+gap+' 个月，需确认当前状态')}
+  return out;
+}
+function linkChips(r){
+  const urls=[...new Set((String(r.text||'').match(/https:\/\/[^\s)）,，;；]+/g)||[]))].slice(0,3);
+  return urls.map(u=>h('a',{class:'chip',href:u,target:'_blank',rel:'noopener noreferrer',title:'链接来自简历，请自行核实后再打开'},'简历中的链接：'+u.replace(/^https:\/\//,'').slice(0,28)));
+}
+function resultCard(s,jd){
+  const r=byId(S.resumes,s.resumeId),g=s.finalGrade||s.grade,open=S.open.has('s:'+s.id),stale=s.jdVersion!==jd.version;
+  const head=h('div',{class:'res-h',role:'button',tabindex:0,'aria-expanded':String(open),onclick:()=>{open?S.open.delete('s:'+s.id):S.open.add('s:'+s.id);renderResults()},onkeydown:e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();e.currentTarget.click()}}},
+    h('div',{class:'stamp '+g,title:GRADE_NAME[g]},g),
+    h('div',{class:'grow'},h('div',{class:'name'},r.name),h('div',{class:'meta'},GRADE_NAME[g]+(s.grade!==g?'（原 '+s.grade+' 级，因硬性条件下调）':'')+' · '+who(s.by)+(s.model?'（'+s.model+'）':'')+' 评 · '+fmtDate(s.at))),
+    h('div',{class:'score num'},s.total,h('small',null,'/100'),s.hi-s.lo>0&&h('div',{class:'meta'},'区间 '+s.lo+'–'+s.hi)));
+  const badges=h('div',{class:'chips'},s.eliminated&&h('span',{class:'chip bad'},'触发淘汰规则（按预设）'),s.hardWarn&&!s.eliminated&&h('span',{class:'chip bad'},'必备硬性条件不满足'),stale&&h('span',{class:'chip warn'},'规则已更新，建议重评'),s.toConfirm.length>0&&h('span',{class:'chip warn'},s.toConfirm.length+' 项待确认'),timelineHints(r.units).map(t=>h('span',{class:'chip dim',title:'时间线提示，不计分'},'提示：'+t)),linkChips(r));
+  const card=h('article',{class:'card'},head,badges,s.strengths&&h('dl',{class:'kv'},h('dt',null,'核心匹配点'),h('dd',null,s.strengths),h('dt',null,'主要缺口'),h('dd',null,s.gaps||'暂无明显缺口')));
+  if(open){
+    const d=h('div',{class:'detail'});
+    d.append(h('h3',{style:'margin-top:0'},'硬性条件'),...(s.hard.length?s.hard.map(x=>h('div',{class:'sub-item'},h('div',{class:'l'},h('span',null,'['+x.category+'] '+x.text+(x.required?'':'（偏好）')),h('span',{class:'chip '+(x.status==='满足'?'good':x.status==='不满足'?'bad':'warn')},x.status)),x.reason&&h('p',null,x.reason),evLine(x.evidence))):[h('div',{class:'meta'},'本岗位没有设置硬性条件。')]));
+    s.dims.forEach(dm=>{
+      d.append(h('div',{class:'dimhead'},h('span',null,dm.name),h('span',{class:'num'},dm.score+' / '+dm.applicable+(dm.applicable!==dm.max?'（满分 '+dm.max+'，不适用项已折算）':''))),h('div',{class:'bar'},h('i',{style:'width:'+(dm.applicable?Math.min(100,dm.score/dm.applicable*100):0)+'%'})));
+      dm.items.forEach(it=>{
+        if(dm.key==='hard')return;
+        d.append(h('div',{class:'sub-item'+(it.na?' na':'')},h('div',{class:'l'},h('span',null,it.name),it.na?h('span',{class:'meta'},'不适用，不计分'):h('span',{class:'num'},it.score+' / '+it.max,' ',it.status==='有证据'?h('span',{class:'chip '+(it.band==='优'?'good':it.band==='差'?'bad':'dim')},it.band):h('span',{class:'chip '+(it.status==='信息不足'?'warn':'bad')},it.status))),!it.na&&it.reason&&h('p',null,it.reason),!it.na&&evLine(it.evidence),!it.na&&it.gap&&h('p',{class:'meta'},'缺口：'+it.gap),it.flag&&h('p',{class:'meta',style:'color:var(--warn)'},it.flag)));
+      });
+    });
+    if(s.toConfirm.length)d.append(h('h3',null,'待确认清单'),h('ul',{style:'margin:0;padding-left:18px'},s.toConfirm.map(t=>h('li',null,t))));
+    if(s.recommendation)d.append(h('h3',null,'推荐建议'),h('p',{style:'margin:0'},s.recommendation));
+    card.append(d);
+  }
+  return card;
+}
+function evLine(ev){return ev&&ev.length?h('div',{class:'ev'},'证据：'+ev.map(e=>e.id+' “'+(e.quote||e.name)+'”').join('  ')):null}
+async function exportCsv(jd,all){
+  const dl=await window.claude.use('downloads');if(!dl)return;
+  const q=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"';
+  const rows=[['排名','姓名','总分','分数区间','等级','硬性条件警告','待确认','核心匹配点','主要缺口','推荐建议']];
+  all.slice().sort((a,b)=>b.total-a.total).forEach((s,i)=>rows.push([i+1,byId(S.resumes,s.resumeId).name,s.total,s.lo+'-'+s.hi,s.finalGrade||s.grade,s.eliminated?'触发淘汰规则':s.hardWarn?'必备硬性条件不满足':'',s.toConfirm.join('；'),s.strengths,s.gaps,s.recommendation]));
+  try{await dl.save({filename:(jd.title||'匹配结果')+'-评分.csv',data:'﻿'+rows.map(r=>r.map(q).join(',')).join('\n')})}catch(e){}
+}
+
+/* ---------- render ---------- */
+function render(){
+  TABS.forEach(([k])=>{document.getElementById('tab-'+k).setAttribute('aria-selected',String(k===S.tab));document.getElementById('pane-'+k).hidden=k!==S.tab});
+  const pills=document.getElementById('pills');
+  pills.replaceChildren(...[h('span',{class:'pill '+(S.db?'ok':'no')},S.db?RM.dbLabel():(RM.dbNeedsLogin()?'共享库未登录':'共享库未连接')),h('span',{class:'pill '+(S.sample?'ok':'no')},S.sample?('AI：'+RM.aiLabel()):'AI 未接入'),!S.canWrite&&h('span',{class:'pill no'},'只读')].filter(Boolean));
+  renderResumes();renderJds(true);renderMatch();
+}
+
+/* ---------- boot ---------- */
+async function boot(){
+  build();
+  const c=window.claude;
+  window.addEventListener('rm-ai-changed',async()=>{S.sample=await window.claude.use('sample').catch(()=>null);try{S.meId=await S.user.id()}catch(e){}render()});
+  S.sample=await c.use('sample').catch(()=>null);
+  S.user=await c.use('user').catch(()=>null);
+  S.db=await c.use('db').catch(()=>null);
+  if(S.user){try{S.meId=await S.user.id();const cw=await S.user.can('data.write');S.canWrite=cw!==false}catch(e){}}
+  render();
+  if(!S.db)return;
+  let t=setTimeout(()=>{if(!S.loaded.resumes){S.dbErr='timeout';render()}},10000);
+  const names=async()=>{if(!S.user)return;const ids=[...new Set([...S.resumes,...S.jds,...S.scores].map(x=>x.by).filter(Boolean))];if(!ids.length)return;try{const ps=await S.user.profiles(ids);let ch=false;for(const id of ids){const n=ps[id].name||'';if(S.names[id]!==n){S.names[id]=n;ch=true}}if(ch)render()}catch(e){}};
+  const sub=(col,key)=>S.db.collection(col).onSnapshot(snap=>{S[key]=snap.docs.map(d=>({id:d.id,...d.data()}));S.loaded[key]=true;clearTimeout(t);render();names()},e=>{S.dbErr=e.code||'error';S.loaded[key]=true;render()});
+  sub('resumes','resumes');sub('jds','jds');sub('scores','scores');
+}
+boot();
+})();
+</script>
+</body>
+</html>
