@@ -852,7 +852,7 @@ function resumeCard(r){
 
 /* ---------- JD tab ---------- */
 function buildJds(){
-  const left=h('section',{class:'panel'},h('h2',null,'岗位'),h('div',{class:'jdlist',id:'jd-list'}),h('button',{class:'btn ghost',onclick:()=>{S.draft={id:null,title:'',text:'',rules:emptyRules(),version:0};renderJds()}},'+ 新建岗位'));
+  const left=h('section',{class:'panel'},h('h2',null,'岗位'),h('button',{class:'btn',style:'width:100%;margin:0 0 10px',onclick:()=>{S.draft={id:null,title:'',text:'',rules:emptyRules(),version:0};renderJds()}},'+ 新建岗位'),h('div',{class:'jdlist',id:'jd-list'}));
   const right=h('section',{class:'panel',id:'jd-editor'});
   return h('div',{id:'pane-jds',class:'cols',hidden:true},left,right);
 }
