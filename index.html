@@ -14,17 +14,24 @@
   --good:#1d7a4b; --good-soft:#e0f2e8; --warn:#9a5b00; --warn-soft:#fbefd7; --bad:#b0281f; --bad-soft:#fbe3e0;
   --f-body:'Inter','Noto Sans SC',system-ui,-apple-system,'PingFang SC','Microsoft YaHei',sans-serif;
   --f-num:'Inter','Noto Sans SC',system-ui,sans-serif;
+  --note-bg:#fde68a; --note-ink:#5b4300; --note-line:#e5c64d;
 }
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
   --bg:#11151c; --surface:#192029; --ink:#e7ebf3; --mute:#98a3b6; --line:#2a3342; --line-soft:#222a37;
   --accent:#8ea5ff; --accent-ink:#0f1630; --accent-soft:#222b4b;
-  --good:#6fc99a; --good-soft:#18322a; --warn:#e6b25c; --warn-soft:#3a2f17; --bad:#f08a82; --bad-soft:#3d1f1d; color-scheme:dark}}
+  --good:#6fc99a; --good-soft:#18322a; --warn:#e6b25c; --warn-soft:#3a2f17; --bad:#f08a82; --bad-soft:#3d1f1d; --note-bg:#6b5513; --note-ink:#ffe9a3; --note-line:#8a6f1c; color-scheme:dark}}
 :root[data-theme="dark"]{
   --bg:#11151c; --surface:#192029; --ink:#e7ebf3; --mute:#98a3b6; --line:#2a3342; --line-soft:#222a37;
   --accent:#8ea5ff; --accent-ink:#0f1630; --accent-soft:#222b4b;
-  --good:#6fc99a; --good-soft:#18322a; --warn:#e6b25c; --warn-soft:#3a2f17; --bad:#f08a82; --bad-soft:#3d1f1d; color-scheme:dark}
+  --good:#6fc99a; --good-soft:#18322a; --warn:#e6b25c; --warn-soft:#3a2f17; --bad:#f08a82; --bad-soft:#3d1f1d; --note-bg:#6b5513; --note-ink:#ffe9a3; --note-line:#8a6f1c; color-scheme:dark}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
+.note-tag{font:inherit;font-size:12px;font-weight:500;background:var(--note-bg);color:var(--note-ink);border:0;border-radius:5px;padding:1px 8px;cursor:pointer;max-width:100%;text-align:left}
+.note-tag.ro{cursor:default}
+.note-add{font:inherit;font-size:12px;background:transparent;color:var(--mute);border:1px dashed var(--line);border-radius:5px;padding:0 8px;cursor:pointer}
+.note-add:disabled{opacity:.5;cursor:not-allowed}
+.note-edit{display:flex;gap:6px;align-items:center;flex-wrap:wrap;width:100%}
+.note-edit input{flex:1 1 220px;width:auto;background:var(--note-bg);color:var(--note-ink);border-color:var(--note-line);padding:3px 8px;font-size:13px}
 body{background:var(--bg);color:var(--ink);font:14px/1.55 var(--f-body);padding-block:0 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
 .wrap{max-width:1180px;margin:0 auto}
 header{padding-top:22px}
@@ -818,7 +825,24 @@ async function batchImport(files){
   setMsg('resume','批量导入结束：成功 '+ok+' 份，失败 '+fail+' 份'+(wait?'，未处理 '+wait+' 份（已因限流或授权问题中止）':'')+'。',ok<items.length);
   inp.value='';
 }
-function tagMatches(r,q){if(!q)return true;const n=norm(q);return norm(r.name).includes(n)||r.tags.some(t=>norm(t.name+t.raw).includes(n))}
+function tagMatches(r,q){if(!q)return true;const n=norm(q);return norm(r.name).includes(n)||norm(r.special||'').includes(n)||r.tags.some(t=>norm(t.name+t.raw).includes(n))}
+async function saveNote(r,v){
+  v=String(v||'').trim().slice(0,80);
+  const {id,...rest}=r;delete rest.special;delete rest.specialBy;delete rest.specialAt;
+  const doc=v?{...rest,special:v,specialBy:S.meId||null,specialAt:Date.now()}:rest;
+  try{await S.db.doc('resumes/'+r.id).set(JSON.parse(JSON.stringify(doc)));S.noteEdit=null;S.noteDraft='';renderResumes()}
+  catch(e){setMsg('resume',errCopy(e),true)}
+}
+function noteEl(r){
+  if(S.noteEdit===r.id){
+    const inp=h('input',{type:'text',id:'note-in',maxlength:'80',placeholder:'特殊要求，如：只接受远程；期望薪资 15K 以上',value:S.noteDraft||'',oninput:e=>{S.noteDraft=e.target.value},
+      onkeydown:e=>{if(e.key==='Enter'){e.preventDefault();saveNote(r,S.noteDraft)}else if(e.key==='Escape'){S.noteEdit=null;S.noteDraft='';renderResumes()}}});
+    return h('div',{class:'note-edit'},inp,h('button',{class:'btn sm',type:'button',onclick:e=>{e.stopPropagation();saveNote(r,S.noteDraft)}},'保存'),h('button',{class:'btn quiet sm',type:'button',onclick:()=>{S.noteEdit=null;S.noteDraft='';renderResumes()}},'取消'),r.special&&h('button',{class:'btn danger sm',type:'button',onclick:()=>saveNote(r,'')},'清除'));
+  }
+  const start=()=>{if(!ready())return;S.noteEdit=r.id;S.noteDraft=r.special||'';renderResumes()};
+  return r.special?h('button',{class:'note-tag',type:'button',title:'特殊要求（点击编辑）'+(r.specialBy?' · '+who(r.specialBy):''),onclick:start},r.special):h('button',{class:'note-add',type:'button',disabled:!ready(),onclick:start},'+ 特殊要求');
+}
+const noteChip=r=>r.special?h('span',{class:'note-tag ro',title:'特殊要求'},r.special):null;
 function renderResumes(){
   const box=document.getElementById('r-list');if(!box)return;
   document.getElementById('r-title').textContent='简历库（'+S.resumes.length+'）';
@@ -827,6 +851,7 @@ function renderResumes(){
   if(!S.resumes.length){box.replaceChildren(h('div',{class:'empty'},'还没有简历。在左侧粘贴一份简历并点「拆分标签并入库」，同事也能立刻看到。'));return}
   if(!list.length){box.replaceChildren(h('div',{class:'empty'},'没有符合搜索的简历。'));return}
   box.replaceChildren(...list.map(resumeCard));
+  if(S.noteEdit){const el=document.getElementById('note-in');if(el&&(!document.activeElement||document.activeElement===document.body)){el.focus();const n=el.value.length;try{el.setSelectionRange(n,n)}catch(e){}}}
 }
 function resumeCard(r){
   const open=S.open.has('r:'+r.id),vt=r.tags.filter(t=>t.verified),bad=r.tags.length-vt.length;
@@ -835,7 +860,7 @@ function resumeCard(r){
   const delKey='r:'+r.id;
   const del=h('button',{class:'btn danger sm',disabled:!ready(),onclick:async e=>{e.stopPropagation();if(S.del!==delKey){S.del=delKey;renderResumes();setTimeout(()=>{if(S.del===delKey){S.del=null;renderResumes()}},4000);return}S.del=null;try{await Promise.all([S.db.doc('resumes/'+r.id).delete(),...S.scores.filter(s=>s.resumeId===r.id).map(s=>S.db.doc('scores/'+s.id).delete())])}catch(x){setMsg('resume',errCopy(x),true)}}},S.del===delKey?'确认删除？':'删除');
   const head=h('div',{class:'card-h'},
-    h('div',{style:'min-width:0'},h('div',{class:'name'},r.name),h('div',{class:'meta'},'录入 '+who(r.by)+' · '+fmtDate(r.at)+' · '+r.units.length+' 段经历'+(yrs?' · 约 '+yrs+' 年':'')+' · '+vt.length+' 个有效标签'+(bad?' · '+bad+' 个原文未找到':''))),
+    h('div',{style:'min-width:0;flex:1'},h('div',{style:'display:flex;gap:8px;align-items:center;flex-wrap:wrap'},h('span',{class:'name'},r.name),noteEl(r)),h('div',{class:'meta'},'录入 '+who(r.by)+' · '+fmtDate(r.at)+' · '+r.units.length+' 段经历'+(yrs?' · 约 '+yrs+' 年':'')+' · '+vt.length+' 个有效标签'+(bad?' · '+bad+' 个原文未找到':''))),
     h('div',{class:'actions',style:'margin:0'},h('button',{class:'btn ghost sm',onclick:()=>{open?S.open.delete('r:'+r.id):S.open.add('r:'+r.id);renderResumes()}},open?'收起':'查看标签'),del));
   const card=h('article',{class:'card'},head,h('div',{class:'chips'},top.map(t=>h('span',{class:'chip'},t.name))));
   if(open){
@@ -943,7 +968,7 @@ function renderMatch(){
   rules.replaceChildren(...[R.must_skills.length&&R.must_skills.length+' 项必备技能',R.min_years&&'≥'+R.min_years+' 年',R.hard.length&&R.hard.length+' 项硬性条件',R.preferred.length&&R.preferred.length+' 项优先',!A.industry&&'行业不限',!A.mgmt&&'不考核管理'].filter(Boolean).map(t=>h('span',{class:'chip dim'},t)));
   if(!S.resumes.length){cands.replaceChildren(h('div',{class:'empty'},'简历库还是空的，先去「简历库」录入。'));run.replaceChildren();renderResults();return}
   const rm=recallAll(jd),cq=norm(S.candQ);
-  const hay=r=>norm(r.name+' '+r.tags.map(t=>t.name+' '+t.raw).join(' ')+' '+(r.units||[]).map(u=>(u.company||'')+(u.title||'')+(u.role||'')).join(' '));
+  const hay=r=>norm(r.name+' '+(r.special||'')+' '+r.tags.map(t=>t.name+' '+t.raw).join(' ')+' '+(r.units||[]).map(u=>(u.company||'')+(u.title||'')+(u.role||'')).join(' '));
   const all0=S.resumes.map(r=>({r,rc:rm.get(r.id),sc:S.scores.find(s=>s.jdId===jd.id&&s.resumeId===r.id)})).sort((a,b)=>b.rc.pct-a.rc.pct);
   const info=cq?all0.filter(x=>hay(x.r).includes(cq)):all0;
   const top=n=>{S.sel=new Set(info.slice(0,n).map(x=>x.r.id));renderMatch()};
@@ -952,7 +977,7 @@ function renderMatch(){
     h('div',{class:'actions',style:'margin:0 0 8px'},h('button',{class:'btn ghost sm',onclick:()=>{S.sel=new Set(info.map(x=>x.r.id));renderMatch()}},cq?'全选搜索结果':'全选'),h('button',{class:'btn ghost sm',onclick:()=>top(10)},'相关度前 10'),h('button',{class:'btn quiet sm',onclick:()=>{S.sel=new Set();renderMatch()}},'清空'),h('button',{class:'btn ghost sm',onclick:()=>{S.sel=new Set(info.filter(x=>!x.sc||x.sc.jdVersion!==jd.version).map(x=>x.r.id));renderMatch()}},'只选未评分')),
     cq&&h('div',{class:'meta',style:'margin:0 0 6px'},'搜索结果 '+info.length+' / '+S.resumes.length+' 人'),
     !info.length&&h('div',{class:'empty'},'没有匹配的候选人。'),
-    h('div',{style:'max-height:52vh;overflow:auto'},...info.map(({r,rc,sc})=>h('label',{class:'cand'},h('input',{type:'checkbox',checked:S.sel.has(r.id),disabled:busy,onchange:e=>{e.target.checked?S.sel.add(r.id):S.sel.delete(r.id);renderMatch()}}),h('div',{class:'grow'},h('div',null,r.name),h('div',{class:'meta'},'与岗位要求相关度 '+rc.pct+'（仅供排序参考）')),
+    h('div',{style:'max-height:52vh;overflow:auto'},...info.map(({r,rc,sc})=>h('label',{class:'cand'},h('input',{type:'checkbox',checked:S.sel.has(r.id),disabled:busy,onchange:e=>{e.target.checked?S.sel.add(r.id):S.sel.delete(r.id);renderMatch()}}),h('div',{class:'grow'},h('div',{style:'display:flex;gap:6px;align-items:center;flex-wrap:wrap'},r.name,noteChip(r)),h('div',{class:'meta'},'与岗位要求相关度 '+rc.pct+'（仅供排序参考）')),
       S.run&&S.run.state[r.id]?h('span',{class:'chip '+(S.run.state[r.id]==='完成'?'good':S.run.state[r.id].startsWith('失败')?'bad':'dim')},S.run.state[r.id]):sc?(sc.jdVersion!==jd.version?h('span',{class:'chip warn'},'规则已更新'):h('span',{class:'chip good'},'已评分 '+sc.total)):h('span',{class:'chip dim'},'未评分'))))].filter(Boolean));
   const n=S.sel.size;
   const go=h('button',{class:'btn',disabled:busy||!n||!S.sample||!ready(),onclick:startRun},busy?'评分中…':'开始评分（'+n+' 人）');
@@ -1007,7 +1032,7 @@ function resultCard(s,jd){
   const r=byId(S.resumes,s.resumeId),g=s.finalGrade||s.grade,open=S.open.has('s:'+s.id),stale=s.jdVersion!==jd.version;
   const head=h('div',{class:'res-h',role:'button',tabindex:0,'aria-expanded':String(open),onclick:()=>{open?S.open.delete('s:'+s.id):S.open.add('s:'+s.id);renderResults()},onkeydown:e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();e.currentTarget.click()}}},
     h('div',{class:'stamp '+g,title:GRADE_NAME[g]},g),
-    h('div',{class:'grow'},h('div',{class:'name'},r.name),h('div',{class:'meta'},GRADE_NAME[g]+(s.grade!==g?'（原 '+s.grade+' 级，因硬性条件下调）':'')+' · '+who(s.by)+(s.model?'（'+s.model+'）':'')+' 评 · '+fmtDate(s.at))),
+    h('div',{class:'grow'},h('div',{style:'display:flex;gap:8px;align-items:center;flex-wrap:wrap'},h('span',{class:'name'},r.name),noteChip(r)),h('div',{class:'meta'},GRADE_NAME[g]+(s.grade!==g?'（原 '+s.grade+' 级，因硬性条件下调）':'')+' · '+who(s.by)+(s.model?'（'+s.model+'）':'')+' 评 · '+fmtDate(s.at))),
     h('div',{class:'score num'},s.total,h('small',null,'/100'),s.hi-s.lo>0&&h('div',{class:'meta'},'区间 '+s.lo+'–'+s.hi)));
   const badges=h('div',{class:'chips'},s.eliminated&&h('span',{class:'chip bad'},'触发淘汰规则（按预设）'),s.hardWarn&&!s.eliminated&&h('span',{class:'chip bad'},'必备硬性条件不满足'),stale&&h('span',{class:'chip warn'},'规则已更新，建议重评'),s.toConfirm.length>0&&h('span',{class:'chip warn'},s.toConfirm.length+' 项待确认'),timelineHints(r.units).map(t=>h('span',{class:'chip dim',title:'时间线提示，不计分'},'提示：'+t)),linkChips(r));
   const card=h('article',{class:'card'},head,badges,s.strengths&&h('dl',{class:'kv'},h('dt',null,'核心匹配点'),h('dd',null,s.strengths),h('dt',null,'主要缺口'),h('dd',null,s.gaps||'暂无明显缺口')));
