@@ -975,6 +975,15 @@ function renderMatch(){
   const busy=!!S.run&&!S.run.finished;
   cands.replaceChildren(...[
     h('div',{class:'actions',style:'margin:0 0 8px'},h('button',{class:'btn ghost sm',onclick:()=>{S.sel=new Set(info.map(x=>x.r.id));renderMatch()}},cq?'全选搜索结果':'全选'),h('button',{class:'btn ghost sm',onclick:()=>top(10)},'相关度前 10'),h('button',{class:'btn quiet sm',onclick:()=>{S.sel=new Set();renderMatch()}},'清空'),h('button',{class:'btn ghost sm',onclick:()=>{S.sel=new Set(info.filter(x=>!x.sc||x.sc.jdVersion!==jd.version).map(x=>x.r.id));renderMatch()}},'只选未评分')),
+    (()=>{
+      const cnt=h('span',{class:'meta',id:'rel-cnt'}),v0=()=>{const v=parseInt(S.relMin,10);return Number.isFinite(v)?Math.max(0,Math.min(100,v)):null};
+      const mx=info.length?Math.max(...info.map(x=>x.rc.pct)):0,upd=()=>{const v=v0();cnt.textContent=(v==null?'':'共 '+info.filter(x=>x.rc.pct>=v).length+' 人 · ')+'当前岗位最高 '+mx};
+      const pick=()=>{const v=v0();if(v==null)return;S.sel=new Set(info.filter(x=>x.rc.pct>=v).map(x=>x.r.id));renderMatch()};
+      const inp=h('input',{type:'number',min:'0',max:'100',step:'1',id:'rel-min',placeholder:'如 50','aria-label':'相关度下限',value:S.relMin==null?'':S.relMin,style:'width:72px;padding:3px 8px',
+        oninput:e=>{S.relMin=e.target.value;upd()},onkeydown:e=>{if(e.key==='Enter'){e.preventDefault();pick()}}});
+      upd();
+      return h('div',{class:'actions',style:'margin:0 0 8px;align-items:center;gap:6px'},h('span',{class:'meta'},'相关度 ≥'),inp,h('button',{class:'btn ghost sm',type:'button',id:'rel-go',onclick:pick},'选中'),cnt);
+    })(),
     cq&&h('div',{class:'meta',style:'margin:0 0 6px'},'搜索结果 '+info.length+' / '+S.resumes.length+' 人'),
     !info.length&&h('div',{class:'empty'},'没有匹配的候选人。'),
     h('div',{style:'max-height:52vh;overflow:auto'},...info.map(({r,rc,sc})=>h('label',{class:'cand'},h('input',{type:'checkbox',checked:S.sel.has(r.id),disabled:busy,onchange:e=>{e.target.checked?S.sel.add(r.id):S.sel.delete(r.id);renderMatch()}}),h('div',{class:'grow'},h('div',{style:'display:flex;gap:6px;align-items:center;flex-wrap:wrap'},r.name,noteChip(r)),h('div',{class:'meta'},'与岗位要求相关度 '+rc.pct+'（仅供排序参考）')),
