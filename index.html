@@ -539,29 +539,32 @@ function normalizeExtract(raw,text,nameHint){
 }
 
 /* ---------- JD parsing ---------- */
-const emptyRules=()=>({must_skills:[],tools:[],responsibilities:[],min_years:null,salary:'',industry:'',model:'',market:'',level:'',management_required:false,hard:[],preferred:[]});
+const emptyRules=()=>({company:{summary:'',business:'',customers:'',model:'',stage:''},biz_from_company:[],must_skills:[],tools:[],responsibilities:[],min_years:null,salary:'',industry:'',model:'',market:'',level:'',management_required:false,hard:[],preferred:[]});
 function jdPrompt(text){return `你是招聘需求结构化助手。把下面的 JD 拆成评分规则草稿，只输出一个 JSON 对象，不要其他文字。
 
 规则：
 1. 只依据 JD 明确写出的内容；JD 没要求的字段留空字符串、null 或空数组，不要自己补充要求。
 2. must_skills 是 JD 的必备专业技能（weight 1-3，3 最关键）；tools 是工具/系统（required 表示是否必备）；responsibilities 是核心职责，3-5 条。
 3. min_years 是 JD 明确写的最低相关经验年限，没写填 null。salary 是 JD 写明的薪资范围原文，没写则空字符串。
-4. industry/model/market 只在 JD 明确要求行业、商业模式、客户或市场时填写，否则空字符串。level 只在 JD 明确要求资历或层级（如资深、经理、总监、N 年以上）时填写；“不要求很资深”“新人也可”这类表述一律留空。management_required 仅当 JD 明确要求带团队或管理经验时为 true。
+4. industry/model/market 只在 JD 明确要求行业、商业模式、客户或市场时填写，否则空字符串（公司介绍里的内容按第 8 条处理）。level 只在 JD 明确要求资历或层级（如资深、经理、总监、N 年以上）时填写；“不要求很资深”“新人也可”这类表述一律留空。management_required 仅当 JD 明确要求带团队或管理经验时为 true。
 5. hard 是硬性条件（岗位标题或开头标注的工作地点、全职/兼职/实习、办公方式也必须写进来，地点放地点办公，雇佣形式放其他）：category 取 地点办公 / 语言 / 资格许可 / 其他；required 表示 JD 是否把它写成必须满足；eliminate 一律填 false，由招聘方自己决定。
 6. preferred 是 preferred / 优先 / nice-to-have 项，kind 取 技能经验 / 市场资源 / 额外优势。
+7. 文本里可能同时有公司介绍（公司做什么、产品或服务、客户、发展阶段、公司亮点）和岗位要求，请自动区分。公司介绍写进 company：summary 一句话概括主营方向，business 产品或服务，customers 服务的客户或用户类型，model 商业模式，stage 发展阶段或规模；只写原文有的，没有就空字符串。公司介绍不是岗位要求，不得写进 must_skills、responsibilities、hard。
+8. 如果 JD 没有明确的行业、商业模式、市场要求，但公司介绍写明了，就用公司介绍里的内容填 industry/model/market（原文有才填，不要推测），并把用到公司介绍的字段名放进 biz_from_company，如 ["industry","model"]。JD 明确要求的字段以 JD 为准，不放进 biz_from_company。
 
 输出格式：
-{"title":"岗位名称","must_skills":[{"text":"","weight":2}],"tools":[{"text":"","required":true}],"responsibilities":[{"text":""}],"min_years":null,"salary":"","industry":"","model":"","market":"","level":"","management_required":false,"hard":[{"category":"地点办公","text":"","required":true,"eliminate":false}],"preferred":[{"kind":"技能经验","text":""}]}
+{"title":"岗位名称","company":{"summary":"","business":"","customers":"","model":"","stage":""},"biz_from_company":[],"must_skills":[{"text":"","weight":2}],"tools":[{"text":"","required":true}],"responsibilities":[{"text":""}],"min_years":null,"salary":"","industry":"","model":"","market":"","level":"","management_required":false,"hard":[{"category":"地点办公","text":"","required":true,"eliminate":false}],"preferred":[{"kind":"技能经验","text":""}]}
 
-JD 全文：
+JD 与公司介绍全文：
 `+text.slice(0,12000)}
+const normCompany=c=>{c=c&&typeof c==='object'?c:{};const t=x=>String(x==null?'':x).trim().slice(0,200);return {summary:t(c.summary),business:t(c.business),customers:t(c.customers),model:t(c.model),stage:t(c.stage)}};
 function normalizeRules(r){
   r=r||{};const arr=x=>Array.isArray(x)?x:[];const s=x=>String(x==null?'':x).trim();
   const my=Number(r.min_years);
   return {must_skills:arr(r.must_skills).map(x=>({text:s(x.text),weight:[1,2,3].includes(+x.weight)?+x.weight:2})).filter(x=>x.text),
    tools:arr(r.tools).map(x=>({text:s(x.text),required:x.required!==false})).filter(x=>x.text),
    responsibilities:arr(r.responsibilities).map(x=>({text:s(x.text||x)})).filter(x=>x.text),
-   min_years:Number.isFinite(my)&&r.min_years!=null&&my>0?my:null,salary:s(r.salary),industry:s(r.industry),model:s(r.model),market:s(r.market),level:s(r.level),management_required:r.management_required===true,
+   min_years:Number.isFinite(my)&&r.min_years!=null&&my>0?my:null,company:normCompany(r.company),biz_from_company:arr(r.biz_from_company).filter((k,i,a)=>['industry','model','market'].includes(k)&&s(r[k])&&a.indexOf(k)===i),salary:s(r.salary),industry:s(r.industry),model:s(r.model),market:s(r.market),level:s(r.level),management_required:r.management_required===true,
    hard:arr(r.hard).map(x=>({category:HARD_CAT[x.category]?x.category:'其他',text:s(x.text),required:x.required!==false,eliminate:x.eliminate===true})).filter(x=>x.text),
    preferred:arr(r.preferred).map(x=>({kind:['技能经验','市场资源','额外优势'].includes(x.kind)?x.kind:'技能经验',text:s(x.text)})).filter(x=>x.text)};
 }
@@ -577,7 +580,7 @@ function scorePrompt(jd,resume,llmKeys){
   const R=jd.rules;
   const units=resume.units.map(u=>[u.id,u.company,u.title,u.start+'~'+u.end,u.industry&&'行业:'+u.industry,u.model&&'模式:'+u.model,u.customer&&'客户:'+u.customer,u.level&&'职级:'+u.level,u.team_size!=null&&'带'+u.team_size+'人'].filter(Boolean).join(' | ')).join('\n');
   const tags=resume.tags.filter(t=>t.verified).map(t=>[t.id,CATS[t.category],t.name,'深度:'+t.depth,'状态:'+t.status,t.unit_id||'全局','原文:'+t.evidence].join(' | ')).join('\n');
-  const jdTxt=JSON.stringify({必需技能:R.must_skills,工具:R.tools,核心职责:R.responsibilities,最低年限:R.min_years,行业:R.industry,商业模式:R.model,客户市场:R.market,岗位层级:R.level,要求管理经验:R.management_required,优先项:R.preferred});
+  const jdTxt=JSON.stringify({必需技能:R.must_skills,工具:R.tools,核心职责:R.responsibilities,最低年限:R.min_years,行业:R.industry,商业模式:R.model,客户市场:R.market,岗位层级:R.level,要求管理经验:R.management_required,优先项:R.preferred,公司画像:R.company,来自公司介绍的加分偏好子项:R.biz_from_company||[]});
   const hard=R.hard.map((x,i)=>i+': ['+x.category+'] '+x.text+(x.required?'（必备）':'（偏好）')).join('\n')||'（无）';
   const spec=llmKeys.map(k=>'- '+k+'：'+SPEC[k]).join('\n');
   return `你是严谨的招聘评估员。只依据下面「简历标签」中的证据，对候选人逐项评分判断。只输出一个 JSON 对象，不要其他文字。
@@ -589,6 +592,7 @@ function scorePrompt(jd,resume,llmKeys){
 4. 每项给出 band（优=基本齐全且有明确实操证据；良=满足大部分，少量轻微缺口；中=仅部分相关，核心有缺失；差=关键缺失）和 pos（该等级内的高/中/低）。status 不是"有证据"时 band 填"差"、pos 填"低"。
 5. 每项必须给 reason（引用简历内容的得分理由，一句话）、evidence_ids、gap（现存缺口，没有则空字符串）。
 6. 不要计算分数，不要因为院校或公司名气加分，同一个岗位对所有候选人用同样尺度。
+7. 如果「来自公司介绍的加分偏好子项」包含 industry / model / market，这些子项是加分偏好：对照候选人过往各段经历所在公司的业务方向、产品、客户、发展阶段，与「公司画像」相近（同赛道、同类产品、同类客户、相近阶段）就给高档位，reason 里写明是哪家公司、哪个方向相近；方向不同但有可迁移性给中档；简历没有相关信息按 信息不足。不要把公司画像当作岗位硬性要求。
 
 需要判断的子项：
 ${spec}
@@ -675,7 +679,8 @@ function computeScore(jd,resume,llm){
         if(borrowed.length&&!own.length)cap('证据全部已在其他维度计分，本项最高计「中」');else if(borrowed.length)flags.push('证据 '+borrowed.join('、')+' 已在其他维度计分，不重复计入');
         ids.forEach(id=>{if(!used.has(id))used.set(id,d.key)});
       }
-      const sc=st==='有证据'?r1(it.m*PCT[band][pos]):0;
+      let sc=st==='有证据'?r1(it.m*PCT[band][pos]):0;
+      if(['industry','model','market'].includes(it.k)&&(R.biz_from_company||[]).includes(it.k)&&st!=='信息不足'){const fl=r1(it.m*PCT['中']['低']);if(sc<fl){sc=fl;flags.push('公司方向为加分偏好，方向不一致时最低计 '+fl+' 分')}}
       if(st==='信息不足')toConfirm.push(it.n+'：简历缺少相关证据');
       if(st!=='有证据'){band='差';pos='低'}
       sumS+=sc;lo+=sc;hi+=st==='信息不足'?it.m:sc;if(st==='信息不足')sumU+=it.m;
@@ -778,7 +783,7 @@ function buildResumes(){
 }
 async function addResume(){
   const text=document.getElementById('r-text').value.trim(),nm=document.getElementById('r-name').value.trim();
-  if(!S.sample)return setMsg('resume','当前环境无法使用 AI。',true);
+  if(!S.sample)return setMsg('resume','还没接入 AI，请先点右上角「设置」。',true);
   if(!ready())return setMsg('resume','你没有写入共享库的权限，或共享库未连接。',true);
   if(text.length<60)return setMsg('resume','简历文本太短，请粘贴完整内容。',true);
   const b=document.getElementById('r-go');b.disabled=true;setMsg('resume','AI 正在拆分标签，通常需要 20 到 60 秒…');
@@ -794,7 +799,7 @@ async function addResume(){
 }
 async function batchImport(files){
   const inp=document.getElementById('r-file');
-  if(!S.sample)return setMsg('resume','当前环境无法使用 AI。',true);
+  if(!S.sample)return setMsg('resume','还没接入 AI，请先点右上角「设置」。',true);
   if(!ready())return setMsg('resume','你没有写入共享库的权限，或共享库未连接。',true);
   files=files.slice(0,30);
   const items=files.map(f=>({f,st:'等待'}));let stop=false;
@@ -890,14 +895,14 @@ function renderJds(soft){
   if(!S.draft){ed.replaceChildren(h('h2',null,'岗位规则'),h('div',{class:'empty'},'选择左侧岗位，或新建一个。粘贴 JD 后由 AI 拆成规则草稿，你确认后锁定，之后所有人都按同一份规则评分。'));return}
   const D=S.draft;
   const title=h('input',{type:'text',id:'jd-title',value:D.title,placeholder:'岗位名称',oninput:e=>D.title=e.target.value});
-  const text=h('textarea',{id:'jd-text',placeholder:'粘贴 JD 全文',oninput:e=>D.text=e.target.value},'');text.value=D.text;
+  const text=h('textarea',{id:'jd-text',placeholder:'粘贴 JD 全文；如果有公司介绍，可以一起粘贴在里面',oninput:e=>D.text=e.target.value},'');text.value=D.text;
   const parse=h('button',{class:'btn',id:'jd-parse',onclick:parseJd},'用 AI 解析 JD');
   const ex=h('button',{class:'btn quiet',onclick:()=>{D.text=SAMPLE_JD;D.title=D.title||'高级客户拓展经理（示例）';renderJds()}},'填入示例 JD');
   const R=D.rules;
   const confirm=h('button',{class:'btn',id:'jd-save',disabled:!ready(),onclick:saveJd},D.id?'确认规则，保存为 v'+(D.version+1):'确认规则并保存');
   const del=D.id&&h('button',{class:'btn danger',disabled:!ready(),onclick:async e=>{if(S.del!=='j:'+D.id){S.del='j:'+D.id;e.target.textContent='确认删除岗位及其评分？';return}S.del=null;try{await Promise.all([S.db.doc('jds/'+D.id).delete(),...S.scores.filter(s=>s.jdId===D.id).map(s=>S.db.doc('scores/'+s.id).delete())]);S.draft=null;renderJds()}catch(x){setMsg('jd',errCopy(x),true)}}},'删除岗位');
   ed.replaceChildren(h('h2',null,D.id?'编辑规则（当前 v'+D.version+'）':'新建岗位'),
-    h('label',{class:'f',for:'jd-title'},'岗位名称'),title,h('label',{class:'f',for:'jd-text'},'JD 原文'),text,
+    h('label',{class:'f',for:'jd-title'},'岗位名称'),title,h('label',{class:'f',for:'jd-text'},'JD 与公司介绍（可一起粘贴，AI 自动区分）'),text,
     h('div',{class:'actions'},parse,ex),h('div',{class:'msg',id:'msg-jd'}),
     h('h3',null,'评分规则（可直接修改）'),rulesForm(R),
     h('div',{class:'actions'},confirm,del),
@@ -913,20 +918,26 @@ const tIn=(o,k,ph)=>h('input',{type:'text',value:o[k]||'',placeholder:ph,'aria-l
 const sIn=(o,k,opts,label)=>h('select',{'aria-label':label,value:o[k],onchange:e=>o[k]=isNaN(+opts[0])?e.target.value:+e.target.value},opts.map(x=>h('option',{value:x},x)));
 const cIn=(o,k,t)=>h('label',null,h('input',{type:'checkbox',checked:!!o[k],onchange:e=>o[k]=e.target.checked}),t);
 function rulesForm(R){
+  R.company=R.company||{summary:'',business:'',customers:'',model:'',stage:''};R.biz_from_company=R.biz_from_company||[];
   const f=h('div',{class:'led'});
   f.append(h('h3',null,'必备技能（权重 3 最关键）'),rows(R.must_skills,it=>[tIn(it,'text','技能，如 企业客户拓展'),sIn(it,'weight',[1,2,3],'权重')],{text:'',weight:2},'添加技能'));
   f.append(h('h3',null,'工具与系统'),rows(R.tools,it=>[tIn(it,'text','工具，如 Salesforce'),cIn(it,'required','必备')],{text:'',required:true},'添加工具'));
   f.append(h('h3',null,'核心职责'),rows(R.responsibilities,it=>[tIn(it,'text','岗位真正要做的事')],{text:''},'添加职责'));
   const mi=h('input',{type:'number',min:0,step:.5,id:'jd-years',value:R.min_years==null?'':R.min_years,placeholder:'不限','aria-label':'最低相关经验年限',oninput:e=>R.min_years=e.target.value===''?null:+e.target.value});
   f.append(h('h3',null,'经验与背景'),h('div',{class:'grid2'},h('div',null,h('label',{class:'f',for:'jd-years'},'最低相关经验年限'),mi),h('div',null,h('label',{class:'f'},'行业要求（空 = 无要求）'),tIn(R,'industry','如 企业 SaaS')),h('div',null,h('label',{class:'f'},'商业模式（空 = 无要求）'),tIn(R,'model','如 B2B')),h('div',null,h('label',{class:'f'},'客户或市场（空 = 无要求）'),tIn(R,'market','如 大型制造企业')),h('div',null,h('label',{class:'f'},'岗位层级（空 = 不考核）'),tIn(R,'level','如 高级个人贡献者')),h('div',null,h('label',{class:'f'},'薪资范围（只提醒确认，不计分）'),tIn(R,'salary','如 12-15K')),h('div',{style:'align-self:end;padding-bottom:6px'},h('div',{class:'led'},h('div',{class:'row'},cIn(R,'management_required','要求管理经验'))))));
+  const bizTog=(k,t)=>h('label',null,h('input',{type:'checkbox',checked:R.biz_from_company.includes(k),onchange:e=>{const a=R.biz_from_company.filter(x=>x!==k);if(e.target.checked)a.push(k);R.biz_from_company=a}}),t);
+  f.append(h('h3',null,'公司画像（来自公司介绍）'),
+    h('p',{class:'note'},'粘贴 JD 时一并粘贴公司介绍，AI 会自动区分，并把公司方向整理在这里。下面勾选的项目会按「加分偏好」计分：候选人过往公司的方向与本公司相近就得高分；不相近只是少拿分，不会被当成硬性要求。'),
+    h('div',{class:'grid2'},h('div',null,h('label',{class:'f'},'主营方向'),tIn(R.company,'summary','如 海外社媒内容与账号运营')),h('div',null,h('label',{class:'f'},'产品或服务'),tIn(R.company,'business','如 短视频内容、品牌账号代运营')),h('div',null,h('label',{class:'f'},'服务的客户或用户'),tIn(R.company,'customers','如 出海品牌、海外年轻用户')),h('div',null,h('label',{class:'f'},'商业模式'),tIn(R.company,'model','如 B2B 服务')),h('div',null,h('label',{class:'f'},'发展阶段或规模'),tIn(R.company,'stage','如 账号已跑通、粉丝 3485 万'))),
+    h('div',{class:'row',style:'gap:14px;margin-top:8px;flex-wrap:wrap'},h('span',{class:'meta'},'按「加分偏好」计分：'),bizTog('industry','行业相关性'),bizTog('model','商业模式'),bizTog('market','客户与市场')));
   f.append(h('h3',null,'硬性条件'),rows(R.hard,it=>[sIn(it,'category',Object.keys(HARD_CAT),'类别'),tIn(it,'text','条件，如 常驻上海'),cIn(it,'required','必备'),cIn(it,'eliminate','不满足即淘汰')],{category:'地点办公',text:'',required:true,eliminate:false},'添加硬性条件'));
   f.append(h('h3',null,'优先项（只用于加分）'),rows(R.preferred,it=>[sIn(it,'kind',['技能经验','市场资源','额外优势'],'类型'),tIn(it,'text','如 有渠道管理经验')],{kind:'技能经验',text:''},'添加优先项'));
   return f;
 }
 async function parseJd(){
   const D=S.draft;if(!D)return;
-  if(!S.sample)return setMsg('jd','当前环境无法使用 AI。',true);
-  if((D.text||'').trim().length<40)return setMsg('jd','请先粘贴 JD 全文。',true);
+  if(!S.sample)return setMsg('jd','还没接入 AI，请先点右上角「设置」。',true);
+  if((D.text||'').trim().length<40)return setMsg('jd','请先粘贴 JD（可连同公司介绍）全文。',true);
   const b=document.getElementById('jd-parse');b.disabled=true;setMsg('jd','AI 正在拆解 JD…');
   try{
     const raw=await S.sample.json(jdPrompt(D.text));
