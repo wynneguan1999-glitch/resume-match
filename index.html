@@ -942,6 +942,10 @@ async function parseJd(){
   try{
     const raw=await S.sample.json(jdPrompt(D.text));
     D.rules=normalizeRules(raw);if(!D.title&&raw&&raw.title)D.title=String(raw.title);
+    {const R=D.rules,C=R.company,from=new Set(R.biz_from_company);
+      /* JD 没写、但公司介绍有的行业 / 模式 / 客户，自动补上并勾选为加分偏好 */
+      [['industry',C.summary],['model',C.model],['market',C.customers]].forEach(([k,v])=>{if(!R[k]&&v){R[k]=v;from.add(k)}});
+      R.biz_from_company=[...from].filter(k=>R[k])}
     S.msg.jd={t:'已生成规则草稿，请逐项核对并修改，再点「确认规则」。',err:false};renderJds();
   }catch(e){setMsg('jd',errCopy(e),true);b.disabled=false}
 }
