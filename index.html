@@ -587,7 +587,7 @@ function scorePrompt(jd,resume,llmKeys){
 
 强制规则：
 1. 证据唯一：只能引用下面列出的标签编号（T开头）或经历单元编号（U开头）作为证据，简历没写的不得默认候选人具备。
-2. 区分缺失与未知：status 取 有证据 / 明确不足 / 信息不足。"明确不足"是简历显示做过但程度不够或做的是别的事；"信息不足"是简历没有相关证据，不等于不具备。
+2. 区分缺失与未知：status 取 有证据 / 明确不足 / 信息不足。"明确不足"是简历显示做过但程度不够、做的是别的事，或整份简历里找不到该岗位核心技能/职责/成果（must、depth、tools、resp、result）的任何相关内容；"信息不足"只用于简历通常不会写、确实无法判断的事项（如管理细节、独立性、行业/模式细节）。核心技能或职责在整份简历里完全没有对应经历时，必须填明确不足，不能填信息不足。
 3. 重实质轻形式：区分"主导/独立负责"和"参与/协助"，不要因为关键词出现就给高等级。
 4. 每项给出 band（优=基本齐全且有明确实操证据；良=满足大部分，少量轻微缺口；中=仅部分相关，核心有缺失；差=关键缺失）和 pos（该等级内的高/中/低）。status 不是"有证据"时 band 填"差"、pos 填"低"。
 5. 每项必须给 reason（引用简历内容的得分理由，一句话）、evidence_ids、gap（现存缺口，没有则空字符串）。
@@ -668,6 +668,8 @@ function computeScore(jd,resume,llm){
       let st=['有证据','明确不足','信息不足'].includes(r.status)?r.status:'信息不足';
       let ids=[...new Set((Array.isArray(r.evidence_ids)?r.evidence_ids:[]).map(String).filter(id=>tags.has(id)||units.has(id)))];
       if(st==='有证据'&&!ids.length)st='信息不足';
+      let coreMiss=false;
+      if(st==='信息不足'&&['must','depth','tools','resp','result'].includes(it.k)&&resume.tags.filter(t=>t.verified).length>=6){st='明确不足';coreMiss=true}
       let band=BANDS.includes(r.band)?r.band:'差',pos=POS.includes(r.pos)?r.pos:'中';const flags=[];
       if(st==='有证据'){
         const cited=ids.map(id=>tags.get(id)).filter(Boolean);
@@ -684,13 +686,15 @@ function computeScore(jd,resume,llm){
       if(st==='信息不足')toConfirm.push(it.n+'：简历缺少相关证据');
       if(st!=='有证据'){band='差';pos='低'}
       sumS+=sc;lo+=sc;hi+=st==='信息不足'?it.m:sc;if(st==='信息不足')sumU+=it.m;
-      return {...base,score:sc,status:st,band,pos,reason:String(r.reason||'').slice(0,240),evidence:st==='有证据'?evOf(ids):[],gap:String(r.gap||'').slice(0,200),flag:flags.join('；')};
+      return {...base,score:sc,status:st,band,pos,reason:String(r.reason||'').slice(0,240),evidence:st==='有证据'?evOf(ids):[],gap:String(r.gap||'').slice(0,200)||(coreMiss?'简历中没有找到相关经历':''),flag:coreMiss?'简历中没有找到相关证据，按不足计分':flags.join('；')};
     });
     const mx=items.filter(i=>!i.na).reduce((a,i)=>a+i.max,0);
     return {key:d.key,name:d.name,max:d.max,applicable:mx,score:r1(items.reduce((a,i)=>a+i.score,0)),items};
   });
   const pct=x=>sumM?Math.round(x/sumM*100):0;
-  const den=sumM-sumU,total=den>0?Math.round(sumS/den*100):0;const grade=total>=GR.A?'A':total>=GR.B?'B':total>=GR.C?'C':'D';
+  const den=sumM-sumU,total=den>0?Math.round(sumS/den*100):0;let grade=total>=GR.A?'A':total>=GR.B?'B':total>=GR.C?'C':'D';
+  const coreIt=dims.flatMap(d=>d.items).filter(i=>['must','resp','result'].includes(i.k)&&!i.na);
+  if(coreIt.length&&coreIt.every(i=>i.score===0)&&(grade==='A'||grade==='B'))grade='C';
   const extra=(Array.isArray(llm.to_confirm)?llm.to_confirm:[]).filter(x=>typeof x==='string'&&x.trim()).map(x=>x.slice(0,120));
   return {total,lo:pct(lo),hi:pct(hi),grade,finalGrade:hardWarn&&grade==='A'?'B':grade,hardWarn,eliminated,dims,hard:hardRows,
     strengths:String(llm.strengths||'').slice(0,300),gaps:String(llm.gaps||'').slice(0,300),recommendation:String(llm.recommendation||'').slice(0,300),
@@ -963,7 +967,7 @@ async function saveJd(){
 /* ---------- match tab ---------- */
 function buildMatch(){
   const sel=h('select',{id:'m-jd','aria-label':'选择岗位',onchange:e=>{S.jdSel=e.target.value;S.sel=new Set();renderMatch()}});
-  const jq=h('input',{type:'search',id:'m-jdq',placeholder:'搜索岗位名称',value:S.jdQ||'','aria-label':'搜索岗位',oninput:e=>{S.jdQ=e.target.value;renderMatch()}});
+  const jq=h('input',{type:'search',id:'m-jdq',placeholder:'搜索岗位名称',value:S.jdQ||'','aria-label':'搜索岗位',oninput:e=>{S.jdQ=e.target.value;const q=norm(S.jdQ),m=q?S.jds.filter(j=>norm(j.title).includes(q)):[];if(m.length&&!m.some(j=>j.id===S.jdSel)){S.jdSel=m[0].id;S.sel=new Set()}renderMatch()}});
   const cq=h('input',{type:'search',id:'m-cq',placeholder:'搜索候选人：姓名，或简历里的技能、公司、经历',value:S.candQ||'','aria-label':'搜索候选人',oninput:e=>{S.candQ=e.target.value;renderMatch()}});
   const left=h('section',{class:'panel stack'},h('div',{class:'stack',style:'gap:8px'},h('h2',null,'选择岗位与候选人'),jq,sel,h('div',{id:'m-rules',class:'chips'}),cq),h('div',{id:'m-run'}),h('div',{id:'m-cands'}));
   const right=h('section',{class:'panel'},h('h2',{id:'m-title'},'评分结果'),h('div',{class:'filters',id:'m-filters'}),h('div',{class:'list',id:'m-results'}));
@@ -973,7 +977,7 @@ function curJd(){return byId(S.jds,S.jdSel)}
 function renderMatch(){
   const sel=document.getElementById('m-jd');if(!sel)return;
   if(!S.jdSel||!byId(S.jds,S.jdSel))S.jdSel=S.jds[0]?S.jds[0].id:null;
-  const jq=norm(S.jdQ),jl=S.jds.filter(j=>!jq||j.id===S.jdSel||norm(j.title).includes(jq));
+  const jq=norm(S.jdQ),jl=S.jds.filter(j=>!jq||norm(j.title).includes(jq));
   sel.replaceChildren(...(jl.length?jl.map(j=>h('option',{value:j.id},(j.title||'未命名岗位')+'（v'+j.version+'）')):[h('option',{value:''},S.jds.length?'没有匹配的岗位':'还没有岗位')]));
   if(jq&&S.jds.length&&jl.length===1&&jl[0].id===S.jdSel&&!norm(jl[0].title).includes(jq))sel.prepend(h('option',{value:'',disabled:true},'没有匹配的岗位，下面是当前选中的'));
   sel.value=S.jdSel||'';
